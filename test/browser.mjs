@@ -93,6 +93,31 @@ try {
       await boot()
       assert.equal(await page.locator('#cards li').count(),7)
       assert.equal(await page.locator('#cards img').count(),1)
+      // An outage on this short path makes six memories arrive at once.
+      // Observe the visible postcard across frames, independently of the
+      // tracker's internal counter, including the memory with the photo.
+      await click('#walk')
+      await page.evaluate(path => {
+        const card = document.getElementById('postcard')
+        const caption = document.getElementById('caption')
+        window.displayed = []
+        new MutationObserver(() => {
+          if (card.getClientRects().length) window.displayed.push(caption.textContent)
+        }).observe(card,{subtree:true,childList:true,attributes:true,attributeFilter:['hidden']})
+        const start = Date.now()
+        function send(offset,[longitude,latitude]) {
+          window.reading({timestamp:start+offset,coords:{longitude,latitude,accuracy:4}})
+        }
+        send(0,path[0])
+        send(1000,path[0])
+        send(32000,path[1])
+        send(33000,path[1])
+      },parsed.path)
+      await page.waitForFunction(()=>window.reading===null)
+      const expected = parsed.cards.slice().sort((a,b)=>a.year-b.year).map(c=>c.text)
+      assert.deepEqual(await page.evaluate(()=>window.displayed),expected)
+      assert.equal(await content('#caption'),'Today')
+      assert.ok(await page.locator('#recent img').isVisible())
       assert.deepEqual(errors,[])
       console.log(engine.name(),'passed')
     } finally { await browser.close() }

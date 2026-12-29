@@ -1,4 +1,4 @@
-import {distance, Walker, clamp} from './walk.js'
+import {LiveWalk, clamp} from './walk.js'
 import {stopGPS, startGPS, chime, enableSound} from './gps.js'
 import {today, maxYears, maxFile, maxCards, example, readFile, photograph, timeline, store, load, download, validateBook} from './book.js'
 import {sketchPath} from './map.js'
@@ -26,7 +26,7 @@ for (const button of document.querySelectorAll('.close')) button.onclick = () =>
 const stage = el('stage')
 const slider = el('slider')
 const signal = msg => text('signal',msg)
-let book, cards, stops, route, active = false, progress, current, fraction, queue = [], timer
+let book, cards, stops, route, active = false, progress, current, fraction, live
 let mapDialog
 const navTo = index => seek(stops[index] / route.length,index)
 const toTop = () => stage.scrollIntoView({block:'nearest'})
@@ -63,6 +63,7 @@ function seek(f,selected) {
   text('year',year)
   const index = selected ?? Math.max(0,stops.findLastIndex(n => n <= d + .0001))
   if (current !== index) {
+    if (!active) el('recent').replaceChildren()
     if (current != null) el('cards').children[current]?.removeAttribute('aria-current')
     current = index
     const card = cards[current]
@@ -286,9 +287,8 @@ function walkingUI() {
 function pause() {
   stopGPS()
   active = false
-  clearTimeout(timer)
-  queue = []
-  timer = null
+  live?.stop()
+  el('postcard').hidden = false
   walkingUI()
   seek(fraction,current)
 }
@@ -299,37 +299,48 @@ function startWalk() {
   enableSound()
   walkingUI()
   signal(t.finding)
-  const walker = new Walker(route,stops,progress ?? {})
-  let started = false
-  const expected = route.at(walker.position)
+  live = new LiveWalk(route,stops,progress ?? {},showArrival)
+  const walker = live.walker
+  const recent = el('recent')
+  recent.replaceChildren()
+  let previous
+  el('postcard').hidden = !live.shown
   seek(walker.position/route.length,Math.max(0,walker.next-1))
-  function showArrival() {
-    if (!queue.length) { timer = null; return }
-    const index = queue.shift()
+  if (stage.getBoundingClientRect().top < 0) stage.scrollIntoView({block:'start'})
+  function showArrival(index,position) {
+    // Leave the earlier photos readable when several memories arrive together.
+    const now = performance.now()
+    if (previous && now - previous.at < 5000) {
+      const card = cards[previous.index]
+      const row = element('li')
+      const thumb = element('span')
+      thumb.className = 'thumb'
+      thumb.append(imageFor(card))
+      row.append(thumb,element('strong',card.year),element('span',card.text))
+      recent.append(row)
+      recent.scrollTop = recent.scrollHeight
+    } else recent.replaceChildren()
+    previous = {at:now,index}
     const last = index === cards.length-1
-    seek(last ? 1 : walker.position/route.length,index)
+    seek(last ? 1 : position/route.length,index)
+    el('postcard').hidden = false
     chime()
-    saveProgress({position:walker.position,next:index+1})
+    saveProgress({position,next:index+1})
     if (last) {
       saveProgress(null)
       pause()
       notice(t.finish)
-      return
     }
-    timer = setTimeout(showArrival,2600)
   }
   notice()
   startGPS(({point,time}) => {
-    if (!started && distance(point,expected)>30) return signal(t.goTo(distance(point,expected)))
-    started = true
-    const arrivals = walker.fix(time,point)
+    const away = live.fix(time,point)
+    if (away != null) return signal(t.goTo(away))
     if (walker.offPath) return signal(t.offPath)
-    queue.push(...arrivals)
     signal(t.inRange+' · '+(walker.next<stops.length ? t.next(stops[walker.next]-walker.position) : t.arrivals(walker.next)))
-    if (!timer && queue.length) showArrival()
-    else if (!queue.length) {
-      seek(walker.position/route.length, Math.max(0,walker.next-1))
-      saveProgress({position:walker.position,next:walker.next})
+    if (live.shown === walker.next) {
+      seek(walker.position/route.length, Math.max(0,live.shown-1))
+      saveProgress({position:walker.position,next:live.shown})
     }
   },signal,msg => { pause(); notice(msg) })
 }

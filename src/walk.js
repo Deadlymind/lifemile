@@ -99,3 +99,60 @@ export class Walker {
   }
 }
 
+// The walk and its simulation both drive the same presentation queue. A fix
+// can jump over several years. Show every one on its own frame and keep the
+// chimes distinct without making later memories wait for a long slideshow.
+const screenClock = {
+  frame(callback) {
+    const id = requestAnimationFrame(callback)
+    return () => cancelAnimationFrame(id)
+  },
+  delay(ms,callback) {
+    const id = setTimeout(callback,ms)
+    return () => clearTimeout(id)
+  }
+}
+
+export class LiveWalk {
+  constructor(route, stops, progress, display, clock = screenClock) {
+    this.walker = new Walker(route,stops,progress)
+    this.expected = route.at(this.walker.position)
+    this.display = display
+    this.clock = clock
+    this.queue = []
+    this.shown = this.walker.next
+    this.stopped = false
+  }
+
+  fix(time,point) {
+    if (this.stopped) return
+    if (this.expected) {
+      const away = distance(point,this.expected)
+      if (away > 30) return away
+      this.expected = null
+    }
+    this.queue.push(...this.walker.fix(time,point))
+    this.present()
+  }
+
+  present() {
+    if (this.cancel || !this.queue.length || this.stopped) return
+    this.cancel = this.clock.frame(() => {
+      const index = this.queue.shift()
+      this.shown = index + 1
+      this.display(index,this.walker.position)
+      if (this.stopped || this.shown === this.walker.stops.length) return
+      this.cancel = this.clock.delay(650, () => {
+        this.cancel = null
+        this.present()
+      })
+    })
+  }
+
+  stop() {
+    this.cancel?.()
+    this.stopped = true
+    this.queue.length = 0
+  }
+}
+

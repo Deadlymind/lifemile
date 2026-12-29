@@ -1,4 +1,4 @@
-const cacheName = 'lifemile-1'
+const cacheName = 'lifemile-2'
 const assets = [
   './','./index.html','./404.html','./style.css','./icon.svg','./fonts/atkinson.woff2',
   ...['en','art','book','gps','main','map','planner','tiles','walk'].map(name => './src/'+name+'.js')

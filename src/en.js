@@ -95,6 +95,7 @@ export const page = `
       </div>
       <button class="primary" id="walk"></button>
     </div>
+    <ol id="recent" aria-label="Just passed"></ol>
     <div id="tracking" hidden>
       <p id="signal" role="status"></p>
       <button id="reset">Return to start</button>
