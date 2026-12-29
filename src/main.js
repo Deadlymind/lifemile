@@ -1,0 +1,369 @@
+import {distance, Walker, clamp} from './walk.js'
+import {stopGPS, startGPS, chime, enableSound} from './gps.js'
+import {today, maxYears, maxFile, maxCards, example, readFile, photograph, timeline, store, load, download, validateBook} from './book.js'
+import {sketchPath} from './map.js'
+import {planner} from './planner.js'
+import {page, icon, t} from './en.js'
+import {icons, view, art, landscape} from './art.js'
+
+const el = id => document.getElementById(id)
+const text = (id,s) => { el(id).textContent = s }
+const message = (id,s='') => { text(id,s); el(id).hidden = !s }
+function notice(msg) {
+  message('notice',msg)
+  if (msg) el('notice').scrollIntoView({block:'nearest'})
+}
+const storageError = () => message('error',t.noStorage)
+const element = (name, content='') => {
+  const node = document.createElement(name)
+  node.textContent = content
+  return node
+}
+
+document.title = t.heading
+document.body.innerHTML = icons + page
+for (const button of document.querySelectorAll('.close')) button.onclick = () => button.closest('dialog').close()
+const stage = el('stage')
+const slider = el('slider')
+const signal = msg => text('signal',msg)
+let book, cards, stops, route, active = false, progress, current, fraction, queue = [], timer
+let mapDialog
+const navTo = index => seek(stops[index] / route.length,index)
+const toTop = () => stage.scrollIntoView({block:'nearest'})
+
+function imageFor(card) {
+  if (card.photo) {
+    const image = new Image()
+    image.alt = t.photo
+    image.src = card.photo
+    return image
+  }
+  if (card.sketch == null) {
+    const stamp = element('span',card.year)
+    stamp.className = 'stamp'
+    return stamp
+  }
+  const image = element('div')
+  image.innerHTML = art(card.sketch)
+  return image.firstElementChild
+}
+
+function drawTrail() {
+  view(el('trail'),cards,stops.map(n=>n/route.length),fraction,current,active,navTo)
+}
+
+function seek(f,selected) {
+  fraction = clamp(f,0,1)
+  const d = route.length*fraction
+  const year = book.start + Math.floor(fraction*(today-book.start)+1e-7)
+  slider.value = fraction*10000
+  el('ticks').style.setProperty('--distance',fraction*100+'%')
+  slider.setAttribute('aria-valuetext',t.current(year,d))
+  text('distance', t.metres(d))
+  text('year',year)
+  const index = selected ?? Math.max(0,stops.findLastIndex(n => n <= d + .0001))
+  if (current !== index) {
+    if (current != null) el('cards').children[current]?.removeAttribute('aria-current')
+    current = index
+    const card = cards[current]
+    el('cards').children[index]?.setAttribute('aria-current','true')
+    el('picture').replaceChildren(imageFor(card))
+    text('caption',card.text)
+    text('memoryYear',card.year)
+    el('postcard').classList.toggle('long',card.text.length>32)
+  }
+  el('prev').disabled = active || (index === 0 && d < .001)
+  el('next').disabled = active || index === cards.length-1
+  drawTrail()
+  sketchPath(el('sketch'), book.path,route.at(d))
+}
+
+function printList() {
+  text('paperTitle',[el('scale').textContent,el('pace').textContent,el('at').textContent].join(' · '))
+  const tbody = document.querySelector('tbody')
+  tbody.replaceChildren()
+  cards.forEach((card,i) => {
+    const tr = element('tr')
+    tr.append(element('td',t.metres(stops[i])),element('td',card.year),element('td',card.text))
+    tbody.append(tr)
+  })
+}
+function drawRows() {
+  const list = el('cards'), ticks = el('ticks')
+  list.replaceChildren()
+  ticks.replaceChildren()
+  cards.forEach((card,i) => {
+    const tick = element('span')
+    tick.style.left = stops[i]/route.length*100+'%'
+    ticks.append(tick)
+    const row = element('li')
+    const select = element('button')
+    const thumb = element('span')
+    thumb.className = 'thumb'
+    thumb.append(imageFor(card))
+    select.append(thumb,element('strong',card.year),element('span',card.text),element('span',t.metres(stops[i])))
+    select.onclick = () => { navTo(i); toTop(); slider.focus({preventScroll:true}) }
+    const edit = element('button')
+    edit.innerHTML = icon('edit')
+    edit.setAttribute('aria-label', t.edit+' '+card.year)
+    edit.onclick = () => openMemory(card)
+    row.append(select,edit)
+    list.append(row)
+  })
+}
+function render(index=0) {
+  ;({cards,stops,route} = timeline(book))
+  el('example').hidden = !(book.demo || cards.some(c => c.sketch != null))
+  text('begin',book.start)
+  text('end',today+' · '+t.today)
+  text('routeTitle',book.demo ? t.examplePath : t.customPath)
+  text('scale',t.scale(today-book.start,route.length))
+  text('pace',t.perYear(route.length / (today-book.start)))
+  message('at',book.demo ? '' : t.startAt(t.location(book.path[0])))
+  message('warning',stops.some((d,i) => d-stops[i-1]<20) ? t.closeStops : '')
+  el('start').min = today-maxYears
+  el('start').max = today-1
+  el('start').value = book.start
+  el('date').min = today-maxYears
+  el('date').max = today
+  drawRows()
+  printList()
+  current = null
+  walkingUI()
+  navTo(clamp(index,0,cards.length-1))
+}
+
+function saveProgress(value) {
+  progress = value
+  try {
+    if (value) localStorage.setItem('walk',JSON.stringify(value))
+    else localStorage.removeItem('walk')
+  } catch { storageError() }
+}
+function replace(next, card) {
+  if (new Blob([JSON.stringify(next)]).size > maxFile) return false
+  book = next
+  store('current',book).catch(storageError)
+  saveProgress(null)
+  notice()
+  const selected = card ? timeline(book).cards.indexOf(card) : 0
+  render(selected)
+  return true
+}
+
+slider.oninput = () => seek(+slider.value/10000)
+el('prev').onclick = () => navTo(Math.max(0,current-(route.length*fraction-stops[current] < .001 ? 1 : 0)))
+el('next').onclick = () => navTo(Math.min(cards.length-1,current+1))
+el('print').onclick = () => window.print()
+el('save').onclick = () => { download(book); notice(t.saved) }
+el('open').onclick = () => el('file').click()
+el('file').onchange = async e => {
+  const file = e.target.files[0]
+  if (!file) return
+  e.target.value = ''
+  notice(t.reading)
+  try {
+    const next = await readFile(file)
+    if (active || !confirm(t.replace)) return notice()
+    if (!replace(next)) return notice(t.full)
+    mapDialog.clear()
+    notice(t.loaded)
+  } catch (error) { notice(error.message) }
+}
+el('dates').onsubmit = e => {
+  e.preventDefault()
+  const start = el('start').valueAsNumber
+  if (book.cards.some(c => c.year < start)) {
+    notice(t.badYear)
+    el('notice').scrollIntoView({block:'nearest'})
+    return
+  }
+  replace({...book,start})
+}
+el('new').onclick = () => {
+  if (!confirm(t.newWalk)) return
+  mapDialog.clear()
+  replace({...example(),cards:[]})
+  el('start').focus()
+  el('start').select()
+}
+
+let editing, photo, sketch, version=0
+const editor = el('editor')
+function preview() {
+  el('preview').replaceChildren()
+  el('removePhoto').hidden = !photo && sketch == null
+  if (!el('removePhoto').hidden) el('preview').append(imageFor({photo,sketch}))
+}
+function saveForm() {
+  store('editing',{index:book.cards.indexOf(editing),year:el('date').value,
+    text:el('words').value,photo,sketch}).catch(storageError)
+}
+function openMemory(card,restore) {
+  editing = card
+  version++
+  photo = card?.photo
+  sketch = card?.sketch
+  el('date').value = card?.year ?? el('year').textContent
+  el('words').value = editing?.text ?? ''
+  if (restore) {
+    photo = restore.photo
+    sketch = restore.sketch
+    el('date').value = restore.year
+    el('words').value = restore.text
+  }
+  const exists = book.cards.includes(editing)
+  el('delete').hidden = !exists
+  el('keep').disabled = false
+  el('photo').value = ''
+  text('editTitle',exists ? t.edit : t.add)
+  text('photoError','')
+  preview()
+  editor.showModal()
+  el('date').focus()
+}
+el('add').onclick = () => openMemory()
+editor.onclose = () => {
+  version++
+  store('editing',null).catch(storageError)
+}
+el('date').oninput = el('words').oninput = saveForm
+el('photo').onchange = async e => {
+  const file = e.target.files[0]
+  if (!file) return
+  const request = ++version
+  el('keep').disabled = true
+  text('photoError',t.reading)
+  try {
+    const picture = await photograph(file)
+    if (request !== version) return
+    photo = picture
+    sketch = undefined
+    text('photoError','')
+    preview()
+    saveForm()
+  } catch (error) {
+    if (request === version) text('photoError',error.message)
+  } finally {
+    if (request === version) {
+      e.target.value = ''
+      el('keep').disabled = false
+    }
+  }
+}
+el('removePhoto').onclick = () => {
+  version++
+  el('keep').disabled = false
+  photo = sketch = undefined
+  preview()
+  saveForm()
+}
+el('delete').onclick = () => {
+  if (!confirm(t.remove)) return
+  replace({...book,cards:book.cards.filter(c => c!==editing)})
+  editor.close()
+}
+el('memoryForm').onsubmit = e => {
+  e.preventDefault()
+  const year = el('date').valueAsNumber
+  const words = el('words').value.trim()
+  if (!words || !Number.isInteger(year)) return text('photoError',t.required)
+  const card = {year,text:words,photo,sketch}
+  const next = book.cards.filter(c => c!==editing)
+  if (next.length >= maxCards) return text('photoError',t.tooMany)
+  next.push(card)
+  if (!replace({...book,start:Math.min(book.start,year),cards:next},card)) return text('photoError',t.full)
+  editor.close()
+  toTop()
+}
+
+function walkingUI() {
+  el('tracking').hidden = !progress && !active
+  el('walk').innerHTML = icon(active ? 'pause' : 'walk') + (active ? t.pause : progress ? t.resume : t.walk)
+  for (const node of [el('setup'),slider,el('open'),el('new')]) node.inert = active
+  slider.disabled = active
+}
+function pause() {
+  stopGPS()
+  active = false
+  clearTimeout(timer)
+  queue = []
+  timer = null
+  walkingUI()
+  seek(fraction,current)
+}
+function startWalk() {
+  if (active) return pause()
+  if (book.demo) return mapDialog.show(book,t.exampleWalk)
+  active = true
+  enableSound()
+  walkingUI()
+  signal(t.finding)
+  const walker = new Walker(route,stops,progress ?? {})
+  let started = false
+  const expected = route.at(walker.position)
+  seek(walker.position/route.length,Math.max(0,walker.next-1))
+  function showArrival() {
+    if (!queue.length) { timer = null; return }
+    const index = queue.shift()
+    const last = index === cards.length-1
+    seek(last ? 1 : walker.position/route.length,index)
+    chime()
+    saveProgress({position:walker.position,next:index+1})
+    if (last) {
+      saveProgress(null)
+      pause()
+      notice(t.finish)
+      return
+    }
+    timer = setTimeout(showArrival,2600)
+  }
+  notice()
+  startGPS(({point,time}) => {
+    if (!started && distance(point,expected)>30) return signal(t.goTo(distance(point,expected)))
+    started = true
+    const arrivals = walker.fix(time,point)
+    if (walker.offPath) return signal(t.offPath)
+    queue.push(...arrivals)
+    signal(t.inRange+' · '+(walker.next<stops.length ? t.next(stops[walker.next]-walker.position) : t.arrivals(walker.next)))
+    if (!timer && queue.length) showArrival()
+    else if (!queue.length) {
+      seek(walker.position/route.length, Math.max(0,walker.next-1))
+      saveProgress({position:walker.position,next:walker.next})
+    }
+  },signal,msg => { pause(); notice(msg) })
+}
+el('walk').onclick = startWalk
+el('reset').onclick = () => {
+  if (!confirm(t.resetWalk)) return
+  saveProgress(null)
+  pause()
+  navTo(0)
+}
+window.addEventListener('pagehide', () => { if (active) pause() })
+
+async function init() {
+  document.body.inert = true
+  let draft
+  try {
+    const data = await load('current')
+    book = data ? validateBook(data) : null
+    draft = await load('editing')
+    progress = JSON.parse(localStorage.getItem('walk'))
+  } catch { storageError() }
+  book ??= example()
+  mapDialog = await planner(path => replace({...book,path,demo:false}),storageError)
+  el('path').onclick = () => mapDialog.show(book)
+  render(book.demo && book.cards.length ? 2 : 0)
+  if (progress) {
+    seek(progress.position/route.length,clamp(progress.next-1,0,cards.length-1))
+    signal(t.arrivals(progress.next))
+  }
+  new ResizeObserver(() => { landscape(el('landscape')); drawTrail() }).observe(el('landscape'))
+  document.body.inert = false
+  if (draft) openMemory(book.cards[draft.index],draft)
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js').catch(() => message('online',t.noOffline))
+  } else message('online',t.noOffline)
+}
+init()

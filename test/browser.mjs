@@ -1,0 +1,102 @@
+import assert from 'node:assert/strict'
+import {spawn} from 'node:child_process'
+import {once} from 'node:events'
+import {readFile} from 'node:fs/promises'
+import {chromium,firefox,webkit} from 'playwright'
+
+const url = 'http://127.0.0.1:4405/'
+const fixture = JSON.parse(await readFile('test/map.json','utf8'))
+const server = spawn(process.execPath,['tools/serve.mjs'])
+try {
+  await once(server.stdout,'data')
+  for (const engine of [chromium,firefox,webkit]) {
+    const browser = await engine.launch()
+    try {
+      const context = await browser.newContext({viewport:{width:390,height:844}})
+      await context.addInitScript(data => {
+        const realFetch = window.fetch.bind(window)
+        window.mapCalls = 0
+        window.fetch = async (resource,options) => {
+          const address = new URL(resource.url ?? resource, location.href)
+          if (address.origin === location.origin) return realFetch(resource,options)
+          if (address.hostname !== 'tiles.openfreemap.org') throw Error('Unexpected external request')
+          window.mapCalls++
+          if (address.pathname === '/planet') return Response.json(data.metadata)
+          return new Response(Uint8Array.from(atob(data.tile),c => c.charCodeAt(0)))
+        }
+        Object.defineProperty(navigator,'geolocation',{value:{
+          getCurrentPosition(_ok,fail) { fail({code:1}) },
+          watchPosition(ok) { window.reading=ok; return 1 },
+          clearWatch() { window.reading=null }
+        }})
+      },fixture)
+      const page = await context.newPage()
+      const errors = []
+      page.on('pageerror',e => errors.push(String(e)))
+      page.on('dialog',d => d.accept())
+      page.setDefaultTimeout(15000)
+      await page.goto(url)
+      const click = s => page.locator(s).click()
+      const content = s => page.locator(s).textContent()
+      const boot = () => page.waitForFunction(() => document.querySelector('#cards li') && !document.body.inert)
+      await boot()
+      assert.equal(await content('#pace'),'50 m per year')
+      assert.equal(await page.evaluate(() => window.mapCalls),0)
+      for (const width of [1440,360,390]) {
+        await page.setViewportSize({width,height:844})
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+      }
+      await page.focus('#slider')
+      await page.keyboard.press('End')
+      assert.equal(await content('#distance'),'2,000 m')
+      await click('#prev')
+      assert.equal(await content('#distance'),'1,600 m')
+      await click('#add')
+      await page.fill('#date',String((await page.evaluate(()=>new Date().getFullYear()))-2))
+      await page.fill('#words','Coffee by the sea')
+      await page.setInputFiles('#photo',{name:'wrong.txt',mimeType:'text/plain',buffer:Buffer.from('bad')})
+      await page.waitForFunction(()=>document.querySelector('#photoError').textContent.includes('JPG'))
+      const png = await page.locator('#landscape').screenshot()
+      await page.setInputFiles('#photo',{name:'memory.png',mimeType:'image/png',buffer:png})
+      await page.waitForSelector('#preview img')
+      await click('#keep')
+      assert.equal(await content('#caption'),'Coffee by the sea')
+      await page.setInputFiles('#file',{name:'bad.json',mimeType:'application/json',buffer:Buffer.from('{}')})
+      await page.waitForFunction(()=>document.querySelector('#notice').textContent.includes('unchanged'))
+      await click('#path')
+      await page.waitForFunction(()=>window.mapCalls>=2 && !document.querySelector('#mapStatus').textContent)
+      await click('#locate')
+      assert.match(await content('#pathError'),/Location unavailable/)
+      await page.focus('#map')
+      for (const key of ['Enter','ArrowRight','ArrowRight','ArrowRight','Enter']) await page.keyboard.press(key)
+      assert.match(await content('#points'),/^2 points/)
+      await click('#apply')
+      await page.waitForSelector('#warning')
+      await click('#walk')
+      await page.evaluate(()=>window.reading({
+        timestamp:Date.now(),coords:{accuracy:4,longitude:-.174,latitude:51.505}
+      }))
+      assert.match(await content('#signal'),/On the path/)
+      await click('#walk')
+      const [download] = await Promise.all([page.waitForEvent('download'),click('#save')])
+      const backup = await readFile(await download.path())
+      const parsed = JSON.parse(backup)
+      assert.ok(parsed.cards.at(-1).photo.startsWith('data:image/jpeg'))
+      assert.equal(parsed.path.length,2)
+      await click('#new')
+      await page.setInputFiles('#file',{name:'walk.json',mimeType:'application/json',buffer:backup})
+      await page.waitForFunction(()=>document.querySelector('#notice').textContent.includes('walk is open'))
+      assert.equal(await page.locator('#cards li').count(),7)
+      await page.waitForFunction(()=>!!navigator.serviceWorker.controller)
+      await context.setOffline(true)
+      await page.reload()
+      await boot()
+      assert.equal(await page.locator('#cards li').count(),7)
+      assert.equal(await page.locator('#cards img').count(),1)
+      assert.deepEqual(errors,[])
+      console.log(engine.name(),'passed')
+    } finally { await browser.close() }
+  }
+} finally {
+  server.kill()
+}
