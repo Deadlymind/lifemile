@@ -1,6 +1,6 @@
 import {clamp} from './walk.js'
 import {loadTile, metresAt, toWorld, ZOOM} from './tiles.js'
-import {t} from './en.js'
+import {t} from './words.js'
 
 const layers = ['landcover','park','landuse','water','building','transportation','transportation_name','place']
 const toPoint = ([x,y]) => [x*360-180, Math.atan(Math.sinh(Math.PI*(1-2*y))) * 180/Math.PI]

@@ -1,3 +1,4 @@
+import {pseudo} from './words.mjs'
 import {checks} from './checks.mjs'
 import assert from 'node:assert/strict'
 import {spawn} from 'node:child_process'
@@ -149,6 +150,12 @@ try {
       await still.goto(url)
       assert.ok(await still.locator('main .scene img').isVisible())
       assert.ok((await still.locator('main').innerText()).includes('walk'))
+      const strings=await browser.newPage({viewport:{width:390,height:844}})
+      const faults=await pseudo({
+        run:s=>strings.evaluate(s),wait:ms=>strings.waitForTimeout(ms),
+        go:async path=>{await strings.goto(url+path);await strings.waitForTimeout(180)}
+      })
+      assert.deepEqual(faults,[])
       console.log(engine.name(),'passed')
     } finally { await browser.close() }
   }

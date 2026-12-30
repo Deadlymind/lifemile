@@ -3,15 +3,15 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>LifeMile · 404</title>
+  <title data-text="notFound">LifeMile · 404</title>
   <link rel="icon" href="/icon.svg">
   <link rel="stylesheet" href="/style.css">
   <script type="module">
-    import {t} from '/src/en.js'
-    document.querySelector('a').textContent=t.home
+    import {translateStatic} from '/src/words.js'
+    translateStatic()
   </script>
 </head>
 <body>
-<main><h1>404</h1><a href="/">LifeMile</a></main>
+<main><h1 data-text="status">404</h1><a href="/" data-text="home">Back to LifeMile</a></main>
 </body>
 </html>

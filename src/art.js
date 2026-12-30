@@ -1,4 +1,4 @@
-import {t} from './en.js'
+import {t} from './words.js'
 const paths = {
   open:'M3 18V5h7l2 3h9v3M3 19l3-8h16l-3 8H3Z',
   save:'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5',
@@ -236,11 +236,11 @@ export function view(root,cards,stops,position,selected,active,choose) {
     svg += `<path d="M${a} ${b}v${-dy}" stroke="#271f35" stroke-width="2.5"/>
       <circle cx="${a}" cy="${b}" r="${mobile?5:7}" fill="#fff9dd" stroke="#271f35" stroke-width="3"/>`
     const button = document.createElement('button')
-    button.textContent = cards[i].year
+    button.textContent = t.year(cards[i].year)
     button.className = i===selected?'chosen':''
     button.disabled = active
     button.dataset.trail = i
-    button.setAttribute('aria-label',t.choice+cards[i].year)
+    button.setAttribute('aria-label',t.choice(cards[i].year))
     button.style.left = a+dx+'px'
     button.style.top = b-dy+'px'
     button.onclick = () => choose(i)

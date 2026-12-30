@@ -1,4 +1,4 @@
-import {t} from './en.js'
+import {t} from './words.js'
 import {distance} from './walk.js'
 
 let watch, wake, current = 0, audio

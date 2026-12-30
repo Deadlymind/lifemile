@@ -106,7 +106,7 @@ export async function checks({run, wait, reload, escape, capture = async () => {
   check('4 discard',await run("q('planner').open && q('points').textContent.startsWith('2 ')"))
   await run(`send('gpx','<gpx xmlns="http://www.topografix.com/GPX/1/1"><trk><trkseg><trkpt lat="0" lon="0"/><trkpt lat="0" lon=".001"/></trkseg></trk></gpx>','day.gpx')`)
   await wait(160)
-  check('gpx',await run("q('points').textContent.includes('111 m')"))
+  check('gpx',await run("q('points').textContent.includes('111 m')"),await run("[q('points').textContent,q('pathError').textContent]"))
   await run("send('gpx','<gpx><trkpt lat=\"NaN\"/></gpx>','bad.gpx')")
   await wait(100)
   check('bad gpx',await run("q('points').textContent.includes('111 m') && !!q('pathError').textContent"))

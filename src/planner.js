@@ -2,7 +2,7 @@ import {distance, measure} from './walk.js'
 import {startGPS, stopGPS, recorder, locate} from './gps.js'
 import {maxPoints, maxDistance, validatePath, readGPX} from './book.js'
 import {routeEditor} from './map.js'
-import {t} from './en.js'
+import {t} from './words.js'
 
 const el = id => document.getElementById(id)
 const say = msg => { el('pathError').textContent = msg }
@@ -115,7 +115,7 @@ export function planner(apply, draft, commit, discard) {
       if (request === ticket) say(error.message)
     }
   }
-  dialog.onclose = () => {request++;stop()}
+  dialog.onclose = () => { if (!dialog.open) { request++; stop() } }
   el('apply').onclick = () => {
     try {
       validatePath(points)
@@ -128,6 +128,8 @@ export function planner(apply, draft, commit, discard) {
     get draft() { return draft },
     set draft(value) { draft=value },
     show(book,help) {
+      request++
+      if (active) stop()
       points = (draft?.points ?? draft ?? (book.demo ? [] : book.path)).slice()
       removed = draft?.removed
       say(draft ? t.draft : '')
@@ -135,7 +137,7 @@ export function planner(apply, draft, commit, discard) {
       el('coords').open = false
       map.setCenter(points.at(-1) ?? book.path[0],15)
       render()
-      if (help) el('mapHelp').textContent = help + ' ' + t.hint
+      if (help) el('mapHelp').textContent = help
     }
   }
 }

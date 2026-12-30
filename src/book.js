@@ -1,5 +1,5 @@
 import {measure, place} from './walk.js'
-import {t} from './en.js'
+import {t} from './words.js'
 
 export const today = new Date().getFullYear()
 export const maxFile = 32 * 1024 * 1024
@@ -121,7 +121,7 @@ export async function readGPX(file) {
 export function download(book) {
   const blob = new Blob([JSON.stringify(book)], {type:'application/json'})
   const anchor = document.createElement('a')
-  anchor.download = 'LifeMile-' + book.start + '-' + today + '.json'
+  anchor.download = t.download(book.start,today)
   anchor.href = URL.createObjectURL(blob)
   anchor.click()
   setTimeout(() => URL.revokeObjectURL(anchor.href), 30000)

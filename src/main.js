@@ -3,7 +3,8 @@ import {stopGPS, startGPS, chime, enableSound, narrate, silence} from './gps.js'
 import {today, maxYears, maxFile, maxCards, example, readFile, photograph, timeline, store, restore, download, validateBook} from './book.js'
 import {sketchPath} from './map.js'
 import {planner} from './planner.js'
-import {page, icon, t} from './en.js'
+import {page, icon} from './page.js'
+import {t,translateStatic} from './words.js'
 import {icons, view, art, landscape} from './art.js'
 
 const el = id => document.getElementById(id)
@@ -26,14 +27,14 @@ const element = (name, content='') => {
 
 let storageFailure
 let initial = await restore().catch(error => { storageFailure = error; return {} })
-document.title = t.heading
+translateStatic()
 document.body.innerHTML = icons + page
 for (const button of document.querySelectorAll('.close')) button.onclick = () => button.closest('dialog').close()
 const stage = el('stage')
 const slider = el('slider')
 const signal = msg => text('signal',msg)
 let book, cards, stops, route, active = false, progress=null, current, fraction, live
-let mapDialog, undo, memoryUndo
+let mapDialog, undo, memoryUndo, homeYear
 const commit = changes => store(changes).catch(storageError)
 const navTo = index => seek(stops[index] / route.length,index)
 const toTop = () => stage.scrollIntoView({block:'nearest'})
@@ -46,7 +47,7 @@ function imageFor(card) {
     return image
   }
   if (card.sketch == null) {
-    const stamp = element('span',card.year)
+    const stamp = element('span',t.year(card.year))
     stamp.className = 'stamp'
     return stamp
   }
@@ -67,7 +68,8 @@ function seek(f,selected) {
   el('ticks').style.setProperty('--distance',fraction*100+'%')
   slider.setAttribute('aria-valuetext',t.current(year,d))
   text('distance', t.metres(d))
-  text('year',year)
+  homeYear = year
+  text('year',t.year(year))
   const index = selected ?? Math.max(0,stops.findLastIndex(n => n <= d + .0001))
   if (current !== index) {
     if (!active) el('recent').replaceChildren()
@@ -77,7 +79,7 @@ function seek(f,selected) {
     el('cards').children[index]?.setAttribute('aria-current','true')
     el('picture').replaceChildren(imageFor(card))
     text('caption',card.text)
-    text('memoryYear',card.year)
+    text('memoryYear',t.year(card.year))
     el('postcard').classList.toggle('long',card.text.length>32)
   }
   el('prev').disabled = active || (index === 0 && d < .001)
@@ -87,7 +89,7 @@ function seek(f,selected) {
 }
 
 function printList() {
-  text('paperTitle',[el('scale').textContent,el('pace').textContent,el('at').textContent].join(' · '))
+  text('paperTitle',t.summary([el('scale').textContent,el('pace').textContent,el('at').textContent]))
   text('paperGift',book.greeting ?? '')
   sketchPath(el('paperMap'),book.path,book.path[0],true)
   const tbody = document.querySelector('tbody')
@@ -100,7 +102,7 @@ function printList() {
       const tr = element('tr')
       const caption = element('td',card.text)
       caption.dir = 'auto'
-      tr.append(element('td',t.metres(d)),element('td',y),caption)
+      tr.append(element('td',t.metres(d)),element('td',t.year(y)),caption)
       tbody.append(tr)
     }
   }
@@ -119,11 +121,11 @@ function drawRows() {
     const thumb = element('span')
     thumb.className = 'thumb'
     thumb.append(imageFor(card))
-    select.append(thumb,element('strong',card.year),element('span',card.text),element('span',t.metres(stops[i])))
+    select.append(thumb,element('strong',t.year(card.year)),element('span',card.text),element('span',t.metres(stops[i])))
     select.onclick = () => { navTo(i); toTop(); slider.focus({preventScroll:true}) }
     const edit = element('button')
     edit.innerHTML = icon('edit')
-    edit.setAttribute('aria-label', t.edit+' '+card.year)
+    edit.setAttribute('aria-label', t.editYear(card.year))
     edit.onclick = () => openMemory(card)
     row.append(select,edit)
     list.append(row)
@@ -132,8 +134,8 @@ function drawRows() {
 function render(index=0) {
   ;({cards,stops,route} = timeline(book))
   el('example').hidden = !(book.demo || cards.some(c => c.sketch != null))
-  text('begin',book.start)
-  text('end',today+' · '+t.today)
+  text('begin',t.year(book.start))
+  text('end',t.lastYear(today))
   text('routeTitle',book.demo ? t.examplePath : t.customPath)
   text('scale',t.scale(today-book.start,route.length))
   text('pace',t.perYear(route.length / (today-book.start)))
@@ -287,7 +289,7 @@ function openMemory(card,restore) {
   version++
   photo = card?.photo
   sketch = card?.sketch
-  el('date').value = card?.year ?? el('year').textContent
+  el('date').value = card?.year ?? homeYear
   el('words').value = editing?.text ?? ''
   if (restore) {
     photo = restore.photo
@@ -436,7 +438,7 @@ function startWalk() {
       const thumb = element('span')
       thumb.className = 'thumb'
       thumb.append(imageFor(card))
-      row.append(thumb,element('strong',card.year),element('span',card.text))
+      row.append(thumb,element('strong',t.year(card.year)),element('span',card.text))
       recent.append(row)
       recent.scrollTop = recent.scrollHeight
     } else recent.replaceChildren()
@@ -463,7 +465,7 @@ function startWalk() {
     if (away != null) return signal(t.goTo(away))
     if (document.hidden) return
     if (walker.offPath) return signal(t.offPath)
-    signal(t.inRange+' · '+(walker.next<stops.length ? t.next(stops[walker.next]-walker.position) : t.arrivals(walker.next)))
+    signal(walker.next<stops.length ? t.next(stops[walker.next]-walker.position) : t.reached(walker.next))
     if (live.shown === walker.next) {
       seek(walker.position/route.length, Math.max(0,live.shown-1))
       saveProgress({position:walker.position,next:live.shown})

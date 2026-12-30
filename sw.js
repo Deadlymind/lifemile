@@ -1,7 +1,7 @@
-const cacheName = 'lifemile-4'
+const cacheName = 'lifemile-5'
 const assets = [
   './','./index.html','./start.webp','./start-small.webp','./404.html','./app.webmanifest','./icon-180.png','./icon-192.png','./icon-512.png','./style.css','./icon.svg','./fonts/atkinson.woff2',
-  ...['en','art','book','gps','main','map','planner','tiles','walk'].map(name => './src/'+name+'.js')
+  ...['en','words','page','art','book','gps','main','map','planner','tiles','walk'].map(name => './src/'+name+'.js')
 ]
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(cacheName).then(cache => cache.addAll(assets)).then(() => self.skipWaiting()))

@@ -4,21 +4,21 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#fbf9f4">
-  <title>LifeMile — Walk through your years</title>
-  <meta name="description" content="Walk through your memories, with the same distance for every year.">
-  <meta property="og:title" content="LifeMile — Walk through your years">
-  <meta property="og:description" content="Walk through your memories, with the same distance for every year.">
+  <title data-text="heading">LifeMile — Walk through your years</title>
+  <meta name="description" data-content="description" content="Walk through your memories, with the same distance for every year.">
+  <meta property="og:title" data-content="heading" content="LifeMile — Walk through your years">
+  <meta property="og:description" data-content="description" content="Walk through your memories, with the same distance for every year.">
   <meta property="og:url" content="https://lifemile.deadlymind.com/">
   <meta property="og:type" content="website">
   <meta property="og:image" content="https://lifemile.deadlymind.com/share.jpg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="LifeMile shows a camping memory on a sunset trail.">
+  <meta property="og:image:alt" data-content="pictureAlt" content="LifeMile shows a camping memory on a sunset trail.">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="LifeMile — Walk through your years">
-  <meta name="twitter:description" content="Walk through your memories, with the same distance for every year.">
+  <meta name="twitter:title" data-content="heading" content="LifeMile — Walk through your years">
+  <meta name="twitter:description" data-content="description" content="Walk through your memories, with the same distance for every year.">
   <meta name="twitter:image" content="https://lifemile.deadlymind.com/share.jpg">
-  <meta name="twitter:image:alt" content="LifeMile shows a camping memory on a sunset trail.">
+  <meta name="twitter:image:alt" data-content="pictureAlt" content="LifeMile shows a camping memory on a sunset trail.">
   <link rel="manifest" href="./app.webmanifest">
   <link rel="canonical" href="https://lifemile.deadlymind.com/">
   <link rel="apple-touch-icon" href="./icon-180.png">
@@ -29,22 +29,22 @@
 </head>
 <body>
   <header>
-    <div class="brand"><img src="./icon.svg" width="44" height="44" alt=""><h1>LifeMile</h1></div>
-    <nav><button disabled>Open</button><button disabled>Save file</button><button disabled>Print</button></nav>
+    <div class="brand"><img src="./icon.svg" width="44" height="44" alt=""><h1 data-text="brand">LifeMile</h1></div>
+    <nav><button disabled data-text="open">Open</button><button disabled data-text="save">Save file</button><button disabled data-text="print">Print</button></nav>
   </header>
   <main>
     <div class="intro">
-      <h2>Walk through your years</h2>
-      <div class="bookTools"><span id="example">Program-made example</span><button id="new" disabled>New walk</button></div>
+      <h2 data-text="tagline">Walk through your years</h2>
+      <div class="bookTools"><span id="example" data-text="example">Program-made example</span><button id="new" disabled data-text="newButton">New walk</button></div>
     </div>
     <section id="stage">
       <div class="scene"><picture>
         <source media="(max-width:689px)" srcset="./start-small.webp">
-        <img src="./start.webp" alt="A trail through the mountains at sunset">
+        <img src="./start.webp" data-alt="stillAlt" alt="A trail through the mountains at sunset">
       </picture></div>
-      <div class="controls"><p>Add memories to a walk, with the same distance for every year.</p><button id="walk" class="primary" disabled>Start walk</button></div>
+      <div class="controls"><p data-text="description">Walk through your memories, with the same distance for every year.</p><button id="walk" class="primary" disabled data-text="walk">Start walk</button></div>
     </section>
-    <noscript>Turn on JavaScript to plan your walk.</noscript>
+    <noscript data-text="noScript">Turn on JavaScript to plan your walk.</noscript>
   </main>
 </body>
 </html>
