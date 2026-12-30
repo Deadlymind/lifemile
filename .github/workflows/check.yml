@@ -38,6 +38,9 @@ jobs:
           node test/words.mjs
           node test/locales.mjs
 
+      - name: Verify immediate offline design changes
+        run: node test/immediate.mjs
+
       - name: Prove arrivals over 300 noisy walks
         run: node test/proof.mjs
 

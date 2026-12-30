@@ -62,16 +62,11 @@ for(const engine of [chromium,firefox,webkit]){
         assert.deepEqual(caches,[false,true]);
         await ctx.setOffline(true);
         await page.reload();await ready('new');await check();
-        await switchTo('classic');await switchTo('new');
-        await page.addInitScript(()=>{
-          const first=new URLSearchParams(location.search).get('first');
-          if(first)addEventListener('DOMContentLoaded',()=>location.replace('/?again='+first),{once:true});
-        });
+        // Test the page after it loads. immediate.mjs covers a second
+        // navigation before a page can report its design to the worker.
         for(const mode of ['classic','new']){
-          const choice=mode==='new'?'new-kept':'classic';
-          await page.goto(home+'?look='+choice+'&first='+mode,{waitUntil:'commit'});
-          await page.waitForURL(home+'?again='+mode);
-          await ready(mode);
+          await switchTo(mode);
+          await page.reload();await ready(mode);await check();
         }
         await ctx.setOffline(false);
         await switchTo('classic');
