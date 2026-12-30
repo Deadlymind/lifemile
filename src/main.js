@@ -5,7 +5,10 @@ import {sketchPath} from './map.js'
 import {planner} from './planner.js'
 import {page, icon} from './page.js'
 import {t,translateStatic} from './words.js'
-import {icons, view, art, landscape} from './art.js'
+import {icons, art, view as classicView, landscape as sunset} from './art.js'
+import {modern,mountFrame} from './frame.mjs'
+
+const {view,landscape} = modern ? await import('./new/atlas.js') : {view:classicView,landscape:sunset}
 
 const el = id => document.getElementById(id)
 const text = (id,s) => { el(id).textContent = s }
@@ -15,6 +18,7 @@ function notice(msg) {
   if (msg) el('notice').scrollIntoView({block:'nearest'})
 }
 function storageError(error) {
+  storageFailure = true
   const msg = error?.message === t.conflict ? t.conflict : t.noStorage
   message('error',msg)
   document.querySelectorAll('.storage').forEach(node=>{node.textContent = msg})
@@ -25,7 +29,7 @@ const element = (name, content='') => {
   return node
 }
 
-let storageFailure
+let storageFailure, saving=0
 let initial = await restore().catch(error => { storageFailure = error; return {} })
 translateStatic()
 document.body.innerHTML = icons + page
@@ -35,7 +39,10 @@ const slider = el('slider')
 const signal = msg => text('signal',msg)
 let book, cards, stops, route, active = false, progress=null, current, fraction, live
 let mapDialog, undo, memoryUndo, homeYear
-const commit = changes => store(changes).catch(storageError)
+const commit = changes => {
+  saving++
+  return store(changes).catch(storageError).finally(()=>{saving--})
+}
 const navTo = index => seek(stops[index] / route.length,index)
 const toTop = () => stage.scrollIntoView({block:'nearest'})
 
@@ -89,7 +96,7 @@ function seek(f,selected) {
 }
 
 function printList() {
-  text('paperTitle',t.summary([el('scale').textContent,el('pace').textContent,el('at').textContent]))
+  text('paperTitle',t.summary([book.demo ? t.examplePath : '',el('scale').textContent,el('pace').textContent,el('at').textContent]))
   text('paperGift',book.greeting ?? '')
   sketchPath(el('paperMap'),book.path,book.path[0],true)
   const tbody = document.querySelector('tbody')
@@ -523,11 +530,34 @@ async function init() {
     seek(progress.position/route.length,clamp(progress.next-1,0,cards.length-1))
     signal(t.arrivals(progress.next))
   }
-  new ResizeObserver(() => { landscape(el('landscape')); drawTrail() }).observe(el('landscape'))
+  // A design change keeps the selected memory within the same tab.
+  const rememberView = () => {
+    try { sessionStorage.setItem('lifemile.view',JSON.stringify({current,fraction,year:cards[current]?.year,size:cards.length})) } catch {}
+  }
+  const discardView = () => {
+    try { sessionStorage.removeItem('lifemile.view') } catch {}
+  }
+  try {
+    const v = JSON.parse(sessionStorage.getItem('lifemile.view'))
+    discardView()
+    if (!progress && v?.size===cards.length && cards[v.current]?.year===v.year && Number.isFinite(v.fraction)) seek(v.fraction,v.current)
+  } catch {}
+  window.addEventListener('pagehide',rememberView)
+  const draw = () => { landscape(el('landscape')); drawTrail() }
+  new ResizeObserver(draw).observe(el('landscape'))
+  window.addEventListener('loadout-theme',draw)
+  for (const node of document.querySelectorAll('[data-language],[data-switch]')) {
+    node.addEventListener(node.matches('select')?'change':'click',rememberView)
+  }
   document.body.inert = false
   if (draft) openMemory(book.cards[draft.index],draft)
-  if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('./sw.js').catch(() => message('online',t.noOffline))
-  } else message('online',t.noOffline)
+  mountFrame(t,{languages:{en:t.english},pending:()=>active || Boolean(saving) || Boolean(storageFailure)})
+  try {
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.getRegistration().then(reg=>{
+        if (!reg && !navigator.onLine) message('online',t.noOffline)
+      }).catch(()=>message('online',t.noOffline))
+    } else message('online',t.noOffline)
+  } catch { message('online',t.noOffline) }
 }
 init()

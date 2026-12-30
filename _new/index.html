@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en" data-look="new">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#fbf9f4">
+  <title data-text="heading">LifeMile — Walk through your years</title>
+  <meta name="description" data-content="description" content="Walk through your memories, with the same distance for every year.">
+  <meta property="og:title" data-content="heading" content="LifeMile — Walk through your years">
+  <meta property="og:description" data-content="description" content="Walk through your memories, with the same distance for every year.">
+  <meta property="og:url" content="https://lifemile.deadlymind.com/">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="https://lifemile.deadlymind.com/share.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" data-content="pictureAlt" content="LifeMile shows a camping memory on a sunset trail.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" data-content="heading" content="LifeMile — Walk through your years">
+  <meta name="twitter:description" data-content="description" content="Walk through your memories, with the same distance for every year.">
+  <meta name="twitter:image" content="https://lifemile.deadlymind.com/share.jpg">
+  <meta name="twitter:image:alt" data-content="pictureAlt" content="LifeMile shows a camping memory on a sunset trail.">
+  <link rel="manifest" href="./app.webmanifest">
+  <link rel="canonical" href="https://lifemile.deadlymind.com/">
+  <link rel="apple-touch-icon" href="./icon-180.png">
+  <link rel="icon" href="./icon.svg">
+  <link rel="preload" as="font" type="font/woff2" href="./fonts/outfit.woff2" crossorigin>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+  <link rel="stylesheet" href="/new.css">
+  <script>try{document.documentElement.dataset.theme=localStorage.getItem("loadout.theme")||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light")}catch{}</script>
+</head>
+<body>
+  <header>
+    <div class="brand"><img src="./icon.svg" width="44" height="44" alt=""><h1 data-text="brand">LifeMile</h1></div>
+    <nav><button disabled data-text="open">Open</button><button disabled data-text="save">Save file</button><button disabled data-text="print">Print</button></nav>
+  </header>
+  <main>
+    <div class="intro">
+      <div><h2 data-text="tagline">Walk through your years</h2><p data-text="intro">Every year gets the same distance. Move along the trail to open a memory.</p></div>
+      <div class="bookTools"><span id="example" data-text="example">Program-made example</span><button id="new" disabled data-text="newButton">New walk</button></div>
+    </div>
+    <section id="stage">
+      <div class="scene"><picture>
+        <source media="(max-width:689px)" srcset="./atlas-small.webp">
+        <img src="./atlas.webp" data-alt="modernAlt" alt="A winding timeline crossing a wooded valley.">
+      </picture></div>
+      <div class="controls"><p data-text="description">Walk through your memories, with the same distance for every year.</p><button id="walk" class="primary" disabled data-text="walk">Start walk</button></div>
+    </section>
+    <noscript data-text="noScript">Turn on JavaScript to plan your walk.</noscript>
+  </main>
+</body>
+</html>

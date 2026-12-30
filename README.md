@@ -14,6 +14,12 @@ node tools/serve.mjs
 
 Open [LifeMile on this computer](http://127.0.0.1:4405/). The app uses plain browser modules. It needs no build or installation. A phone needs HTTPS for location and screen wake access. After a first visit the app shell works offline. The street map needs a connection.
 
+## Two designs
+
+The sunset is the default. **New design** opens an illustrated contour map with a memory panel and a light or dark choice. The valley is fictional. The path preview and printed outline show your chosen route. Both designs share the same saved work. Active GPS sessions and unsaved changes stay open in their original tab when you switch. The globe currently offers English.
+
+A Loadout cookie remembers an explicit design choice across apps for a year. Returning to classic removes it. A link with `?look=new` opens the second design for a visit. After the worker has cached both pages you can switch offline. CI runs the changes through a local Caddy container on Chromium, Firefox and WebKit.
+
 ## Your own walk
 
 1. **New walk** clears the program-made example after confirmation. Set your first year. Add your memories or edit the beginning and today with the pencil buttons. Adding an earlier year moves the beginning back. The finish uses the current calendar year.
@@ -30,7 +36,7 @@ One walk can hold 200 memories over 200 years, each with up to 160 characters an
 
 Memories, images, GPS fixes and route calculations stay on the device. Edits, drafts, the previous walk and walking progress use IndexedDB. Older local-storage bookmarks still open. Local storage remembers your narration and vibration preferences. Speech only uses a device voice marked local by your browser. Opening the editor requests visible map tiles from [OpenFreeMap](https://openfreemap.org/), which receives the IP address and map area. Centring the map on a GPS recording can reveal its vicinity. There is no tracking, key, account or application server.
 
-Map data from [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), via [OpenMapTiles](https://openmaptiles.org/) and OpenFreeMap. The tile decoder is adapted from Down My Street. The illustrations and example are drawn in code. Atkinson Hyperlegible Next is bundled under the [SIL Open Font License](fonts/LICENSE.txt). All interface, speech, print, preview and 404 words are in `src/en.js`. Use `?pseudo=1` to mark them. `src/words.js` handles variables and number, list and plural formatting.
+Map data from [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), via [OpenMapTiles](https://openmaptiles.org/) and OpenFreeMap. The tile decoder is adapted from Down My Street. The illustrations and example are drawn in code. [Atkinson Hyperlegible Next](fonts/LICENSE.txt) and [Outfit](fonts/outfit.OFL.txt) are bundled under the SIL Open Font License. All interface, speech, print, preview and 404 words are in `src/en.js`. Use `?pseudo=1` to mark them. `src/words.js` handles variables and number, list and plural formatting.
 
 ## Evidence and limits
 

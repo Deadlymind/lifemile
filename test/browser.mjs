@@ -150,12 +150,15 @@ try {
       await still.goto(url)
       assert.ok(await still.locator('main .scene img').isVisible())
       assert.ok((await still.locator('main').innerText()).includes('walk'))
-      const strings=await browser.newPage({viewport:{width:390,height:844}})
-      const faults=await pseudo({
-        run:s=>strings.evaluate(s),wait:ms=>strings.waitForTimeout(ms),
-        go:async path=>{await strings.goto(url+path);await strings.waitForTimeout(180)}
-      })
-      assert.deepEqual(faults,[])
+      for (const modern of [false,true]) {
+        const strings=await browser.newPage({viewport:{width:390,height:844}})
+        const faults=await pseudo({
+          modern,run:s=>strings.evaluate(s),wait:ms=>strings.waitForTimeout(ms),
+          go:async path=>{await strings.goto(url+path);await strings.waitForTimeout(220)}
+        })
+        assert.deepEqual(faults,[])
+        await strings.close()
+      }
       console.log(engine.name(),'passed')
     } finally { await browser.close() }
   }

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {english} from '../src/en.js'
 import {t} from '../src/words.js'
 const read = file => readFileSync(new URL('../'+file,import.meta.url),'utf8')
-for (const file of ['index.html','404.html']) {
+for (const file of ['index.html','404.html','_new/index.html','_new/404.html']) {
   const html = read(file)
   for (const [,key,value] of html.matchAll(/data-text="(\w+)">([^<]+)</g)) assert.equal(value,english[key])
   for (const [,key,value] of html.matchAll(/data-(?:content|alt)="(\w+)" (?:content|alt)="([^"]+)"/g)) assert.equal(value,english[key])
@@ -21,7 +21,7 @@ console.log(Object.keys(english).length,'English entries')
 
 // Runs in an isolated browser context. User data is kept as given, even in
 // pseudo mode. Include the contents of closed dialogs and of the print view.
-export async function pseudo({run,go,wait}) {
+export async function pseudo({run,go,wait,modern=false}) {
   const faults = []
   const inspect = async step => {
     const extra = await run(`(${function () {
@@ -37,7 +37,8 @@ export async function pseudo({run,go,wait}) {
     }})()`)
     if (extra.length) faults.push({step,extra})
   }
-  await go('?pseudo=1')
+  const query='?pseudo=1'+(modern?'&look=new':'')
+  await go(query)
   await inspect('start and paper')
   await run(`(${function () {
     const q = id=>document.getElementById(id)
@@ -78,7 +79,7 @@ export async function pseudo({run,go,wait}) {
   await inspect('paused walk')
   await run("press('reset','undoChange')")
   await inspect('reset and restored')
-  await go('missing?pseudo=1')
+  await go('missing'+query)
   await inspect('missing')
   return faults
 }

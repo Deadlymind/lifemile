@@ -1,5 +1,9 @@
 import {t} from './words.js'
 const paths = {
+  switch:'M3 4h18v16H3zM10 4v16M3 10h7',
+  globe:'M2 12a10 10 0 1 0 20 0 10 10 0 1 0-20 0m10-10q-9 10 0 20 9-10 0-20M2 12h20',
+  sun:'M7 12a5 5 0 1 0 10 0 5 5 0 1 0-10 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1m0-14-1 1M6 18l-1 1',
+  night:'M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11Z',
   open:'M3 18V5h7l2 3h9v3M3 19l3-8h16l-3 8H3Z',
   save:'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5',
   print:'M6 8V3h12v5M6 17H3V8h18v9h-3M6 14h12v7H6zM17 11h1',

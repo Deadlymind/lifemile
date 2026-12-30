@@ -1,3 +1,4 @@
+import {modern} from './frame.mjs'
 import {t} from './words.js'
 
 const entities = {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}
@@ -18,17 +19,25 @@ export const page = `
     <button id="print">${icon('print')}${html.print}</button>
     <input type="file" hidden id="file" accept=".json,application/json">
   </nav>
+  <div class="frame">
+    <a href="?look=${modern?'classic':'new-kept'}" data-switch>${icon('switch')}<span>${modern?html.classicDesign:html.newDesign}</span></a>
+    <label>${icon('globe')}<select data-language></select></label>
+    ${modern?'<button data-theme-toggle>'+icon('sun')+icon('night')+'</button>':''}
+  </div>
 </header>
 <main>
   <div id="error" role="alert" hidden></div>
   <div id="online" role="status" hidden></div>
   <div class="intro">
-    <h2>${html.tagline}</h2>
+    <div><h2>${html.tagline}</h2>${modern?'<p>'+html.intro+'</p>':''}</div>
     <div class="bookTools"><span id="example">${html.example}</span><button id="new">${html.newButton}</button><button id="undoChange" hidden>${html.undoChange}</button></div>
   </div>
   <section id="stage" tabindex="-1" aria-label="${html.stage}">
     <div class="scene">
-      <div id="landscape" aria-hidden="true"></div>
+      <div class="terrain"><div id="landscape" aria-hidden="true"></div>
+        <div id="trail"></div>
+        ${modern?'<span class="atlasLabel">'+html.atlas+'</span>':''}
+      </div>
       <div id="postcard">
         <div id="picture"></div>
         <div class="caption" aria-live="polite">
@@ -36,7 +45,6 @@ export const page = `
           <p id="caption"></p>
         </div>
       </div>
-      <div id="trail"></div>
     </div>
     <div class="controls">
       <div class="counter"><output id="year" for="slider"></output><span id="distance"></span></div>
@@ -117,6 +125,7 @@ export const page = `
     <summary>${html.privacy}</summary>
     <p>${html.privacyBody}</p>
     <p>${html.safety}</p>
+    <p>${html.designNote}</p>
   </details>
   <div class="links"><a href="https://github.com/Deadlymind/lifemile">${html.github}</a><a href="https://deadlymind.com/en/loadout">${html.loadout}</a></div>
 </footer>

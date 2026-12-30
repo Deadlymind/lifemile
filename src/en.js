@@ -163,5 +163,15 @@ export const english = {
   "status": "404",
   "download": "LifeMile-{start}-{end}.json",
   "share": "Walk through your years.",
-  "skip": "Skip to the walk"
+  "skip": "Skip to the walk",
+  "newDesign": "New design",
+  "classicDesign": "Classic design",
+  "language": "Language",
+  "nightMode": "Dark mode",
+  "dayMode": "Light mode",
+  "designNote": "If you change the design with the button at the top, a cookie remembers your choice for a year, in all Loadout apps. It holds nothing else, and changing back deletes it.",
+  "atlas": "Illustrated timeline",
+  "intro": "Every year gets the same distance. Move along the trail to open a memory.",
+  "english": "English",
+  "modernAlt": "A winding timeline crossing a wooded valley."
 }
