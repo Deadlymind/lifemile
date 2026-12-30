@@ -95,14 +95,22 @@ export function strokePath(ctx, points, editing=false) {
   }
 }
 
-export function sketchPath(canvas, path, marker) {
+export function sketchPath(canvas, path, marker,paper=false) {
   const ctx = canvas.getContext('2d')
+  const ratio = paper ? 4 : 1
+  const w = canvas.width / ratio, h = canvas.height / ratio
+  ctx.setTransform(ratio,0,0,ratio,0,0)
   const points = path.map(world)
   const [west,north] = [0,1].map(i => Math.min(...points.map(p => p[i])))
   const [east,south] = [0,1].map(i => Math.max(...points.map(p => p[i])))
-  const size = Math.min((canvas.width - 32)/(east-west),(canvas.height - 32)/(south-north))
-  const xy = ([x,y]) => [(x-(west+east)/2)*size+canvas.width/2,(y-(north+south)/2)*size+canvas.height/2]
-  ctx.clearRect(0,0,canvas.width,canvas.height)
+  const size = Math.min((w - 32)/(east-west),(h - 32)/(south-north))
+  const xy = ([x,y]) => [(x-(west+east)/2)*size+w/2,(y-(north+south)/2)*size+h/2]
+  ctx.clearRect(0,0,w,h)
+  if (paper) {
+    ctx.lineWidth=.4
+    ctx.strokeStyle='#d6d0c7'
+    for(let x=0;x<=w;x+=16) for(let y=0;y<=h;y+=16) ctx.strokeRect(x,y,16,16)
+  }
   strokePath(ctx, points.map(xy))
   ctx.beginPath()
   ctx.arc(...xy(world(marker)),9,0,Math.PI*2)
@@ -233,6 +241,13 @@ export function routeEditor(canvas, add, status, changeCenter) {
   new ResizeObserver(redraw).observe(canvas)
   return {
     setCenter, zoomBy, addCenter,
+    fit(line) {
+      const coords = line.map(world)
+      const [west,north] = [0,1].map(i=>Math.min(...coords.map(p=>p[i])))
+      const [east,south] = [0,1].map(i=>Math.max(...coords.map(p=>p[i])))
+      const span = Math.max((east-west)/(width-60),(south-north)/(height-60))
+      setCenter(toPoint([(west+east)/2,(north+south)/2]),Math.floor(Math.log2(1/span/512)))
+    },
     update(points, active) { path=points; recording=active; redraw() },
     retry() {
       for (const [key,tile] of cache) if (tile.failed) cache.delete(key)

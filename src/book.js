@@ -42,7 +42,8 @@ export function validateBook(input) {
   if (input?.format !== 'lifemile/1' || !Number.isInteger(input.start) ||
       input.start < today-maxYears || input.start >= today ||
       !Array.isArray(input.cards) || input.cards.length > maxCards) throw Error(t.invalid)
-  const {start} = input
+  const {start,greeting} = input
+  if (greeting != null && (typeof greeting !== 'string' || greeting.length > 600)) throw Error(t.invalid)
   const path = validatePath(input.path)
   const cards = input.cards.map(({year, text, photo, sketch}) => {
     if (!Number.isInteger(year) || year < start || year > today ||
@@ -52,7 +53,7 @@ export function validateBook(input) {
           !/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+=*$/.test(photo)))) throw Error(t.invalid)
     return {year, text, photo, sketch}
   })
-  return {format:'lifemile/1', path, start, cards, demo:input.demo === true}
+  return {format:'lifemile/1', path, start, cards, demo:input.demo === true,...(greeting ? {greeting} : {})}
 }
 
 export async function photograph(file) {
@@ -96,6 +97,27 @@ export async function readFile(file) {
   }
 }
 
+// Joining disconnected tracks invents distances. Only accept one continuous
+// segment or a single route, in document order, and ignore all metadata.
+export async function readGPX(file) {
+  if (!file.size || file.size > 4*1024*1024) throw Error(t.gpxError)
+  const xml = await file.text()
+  if (/<!DOCTYPE/i.test(xml)) throw Error(t.gpxError)
+  const root = new DOMParser().parseFromString(xml,'application/xml').documentElement
+  const children = (node,name) => Array.from(node.children).filter(c=>c.localName===name)
+  const paths = [...children(root,'rte'),...children(root,'trk').flatMap(track=>children(track,'trkseg'))]
+  if (root.localName!=='gpx' || root.querySelector('parsererror') || paths.length!==1) throw Error(t.gpxError)
+  const [path] = paths
+  const points = children(path,path.localName==='rte'?'rtept':'trkpt')
+  if (points.length<2 || points.length>maxPoints) throw Error(t.badPath)
+  const coordinate = (node,key) => {
+    const value = node.getAttribute(key)?.trim() || ''
+    if (!/^[+-]?(?:[0-9]+(?:[.][0-9]*)?|[.][0-9]+)$/.test(value)) throw Error(t.gpxError)
+    return Number(value)
+  }
+  return validatePath(points.map(node=>[coordinate(node,'lon'),coordinate(node,'lat')]))
+}
+
 export function download(book) {
   const blob = new Blob([JSON.stringify(book)], {type:'application/json'})
   const anchor = document.createElement('a')
@@ -125,7 +147,7 @@ export async function restore() {
     const tx = db.transaction('books','readonly')
     const books = tx.objectStore('books')
     const data = {}
-    for (const key of ['current','editing','draft','progress','undo','revision']) {
+    for (const key of ['current','editing','draft','progress','undo','revision','letter']) {
       const query = books.get(key)
       query.onsuccess = () => { data[key] = query.result }
     }

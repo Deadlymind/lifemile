@@ -90,3 +90,24 @@ export function recorder() {
     return distance(path.at(-1),candidate) >= 9 ? candidate : null
   }
 }
+
+// Some platform voices use a network service. Always select an explicit
+// local voice for the page language, even when the default is remote.
+export function narrate(card, language, unavailable) {
+  try {
+    const voice = speechSynthesis.getVoices().find(v =>
+      v.localService && v.lang.toLowerCase().split(/[-_]/)[0] === language)
+    if (!voice) return unavailable()
+    const line = new SpeechSynthesisUtterance(t.narration(card.year,card.text))
+    line.voice = voice
+    line.lang = voice.lang
+    line.onerror = event => {
+      if (!['interrupted','canceled'].includes(event.error)) unavailable()
+    }
+    speechSynthesis.speak(line)
+  } catch { unavailable() }
+}
+
+export function silence() {
+  try { speechSynthesis.cancel() } catch {}
+}

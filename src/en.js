@@ -5,7 +5,7 @@ export const t = {
   today:'Today', begins:'The beginning', home:'Find your way back to LifeMile',
   edit:'Edit memory', add:'Add memory', photo:'Memory photo',
   metres, perYear:n => number.format(n) + ' m per year',
-  scale:(years,d) => years + ' years · ' + number.format(d/1000) + ' km',
+  scale:(years,d) => years + ' years · ' + (d < 1000 ? metres(d) : number.format(d/1000) + ' km'),
   current:(year,d) => year + ', ' + metres(d),
   location:([lng,lat]) => lat.toFixed(5) + ', ' + lng.toFixed(5),
   startAt:point => 'Start at ' + point,
@@ -32,6 +32,11 @@ export const t = {
   badPath:'Choose a path from 1 m to 80 km, with up to 10,000 points.',
   badYear:'Choose a start year before today and no later than your first memory.',
   required:'Enter a year and a few words for this memory.',
+  gpxError:'Choose a GPX file up to 4 MB with one route or one continuous track segment.',
+  noVoice:'No on-device voice for this language. The words will still appear.',
+  noBuzz:'Vibration is unavailable on this device.',
+  narration:(year,text)=>year+'. '+text,
+  missingGreeting:'Write a greeting first.',
   badProgress:'Your walking progress could not be read. Start again from the first point.',
   back:'Location may have paused while the screen was off. Check your place.',
   conflict:'Another tab saved changes. This tab is no longer saving. Save a file before reloading.',
@@ -107,6 +112,12 @@ export const page = `
   </section>
   <div id="notice" role="status" hidden></div>
   <div id="warning" role="status" hidden></div>
+  <div class="arrive">
+    <label><input type="checkbox" id="speak">Read memories aloud</label>
+    <label><input type="checkbox" id="buzz">Vibrate on arrival</label>
+  </div>
+  <div id="voiceError" role="status" hidden></div>
+  <div id="buzzError" role="status" hidden></div>
   <section id="setup" aria-label="Plan your walk">
     <div class="memories">
       <div class="sectionHead">
@@ -129,17 +140,36 @@ export const page = `
         <label>Start year<input type="number" id="start" required></label>
         <button>Set year</button>
       </form>
+      <details id="give">
+        <summary>Give this walk as a gift</summary>
+        <form id="letter">
+          <label>Greeting<textarea id="greeting" maxlength="600" rows="4" required></textarea></label>
+          <p>The greeting opens first. Your gift includes the route and any photos.</p>
+          <div class="actions">
+            <button type="button" id="forget">Remove greeting</button>
+            <button class="primary" id="wrap">Save gift file</button>
+          </div>
+        </form>
+      </details>
     </div>
   </section>
 </main>
 <footer>
+  <details id="help">
+    <summary>How it works</summary>
+    <ol>
+      <li>Choose New walk, set a first year and add memories.</li>
+      <li>Draw or record your path, or open a GPX file.</li>
+      <li>Start at the first point and leave the screen on. At home, move the slider.</li>
+    </ol>
+  </details>
   <p>Save a file to keep your photos. Browsers can clear local storage. Your file includes your path and photos.</p>
   <details>
     <summary>Privacy &amp; map credits</summary>
-    <p>Your words, photos and GPS recordings stay in this browser. Opening the map requests tiles for the area in view from OpenFreeMap. It sees your IP address and the map area. No account or tracking.</p>
+    <p>Words, photos, GPX files and GPS readings stay here. Speech uses an on-device voice. Opening the map sends the area in view and your IP address to OpenFreeMap. Following your location can reveal the area around you. No account or tracking.</p>
     <p>The illustrated trail shows time. Choose a safe path you know.</p>
   </details>
-  <div class="links"><a href="https://github.com/Deadlymind/lifemile">GitHub</a><a href="https://deadlymind.com/en/loadout">More free apps</a></div>
+  <div class="links"><a href="https://github.com/Deadlymind/lifemile">GitHub</a><a href="https://deadlymind.com/en/loadout">Loadout</a></div>
 </footer>
 <dialog id="editor" aria-labelledby="editTitle">
   <div class="sectionHead"><h2 id="editTitle"></h2>${closeButton}</div>
@@ -161,6 +191,8 @@ export const page = `
   <p id="mapHelp"></p>
   <div class="actions">
     <button id="locate">${icon('location')}My location</button>
+    <button id="pickPath">Open GPX</button>
+    <input id="gpx" type="file" hidden accept=".gpx,application/gpx+xml">
     <button id="record" class="dark"></button>
   </div>
   <div class="map">
@@ -190,8 +222,19 @@ export const page = `
     <button class="primary" id="apply">Use path</button>
   </div>
 </dialog>
+<dialog id="gift" aria-labelledby="giftTitle">
+  <div class="sectionHead"><h2 id="giftTitle">A walk for you</h2>${closeButton}</div>
+  <p id="greetingText" dir="auto"></p>
+  <button class="primary" id="unwrap">Open this walk</button>
+</dialog>
 <div id="paper">
-  <h1>LifeMile</h1><p id="paperTitle"></p>
+  <h2>LifeMile</h2>
+  <p id="paperGift" dir="auto"></p>
+  <p id="paperTitle"></p>
+  <figure>
+    <canvas id="paperMap" width="1300" height="660"></canvas>
+    <figcaption>North is up. The dark dot marks the start.</figcaption>
+  </figure>
   <table><thead><tr><th>Metres from start</th><th>Year</th><th>Memory</th></tr></thead><tbody></tbody></table>
 </div>
 `

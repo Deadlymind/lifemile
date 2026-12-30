@@ -1,6 +1,6 @@
 import {distance, measure} from './walk.js'
 import {startGPS, stopGPS, recorder, locate} from './gps.js'
-import {maxPoints, maxDistance, validatePath} from './book.js'
+import {maxPoints, maxDistance, validatePath, readGPX} from './book.js'
 import {routeEditor} from './map.js'
 import {t} from './en.js'
 
@@ -8,7 +8,7 @@ const el = id => document.getElementById(id)
 const say = msg => { el('pathError').textContent = msg }
 
 export function planner(apply, draft, commit, discard) {
-  let points = [], removed, active = false
+  let points = [], removed, active = false, request=0
   const dialog = el('planner')
   const map = routeEditor(el('map'), append, msg => {
     el('mapStatus').textContent = msg
@@ -26,12 +26,13 @@ export function planner(apply, draft, commit, discard) {
     el('restorePath').hidden = !removed || active
     el('clear').disabled = el('undo').disabled = !n || active
     el('apply').disabled = n < 2 || active
-    el('centre').disabled = el('locate').disabled = active
+    el('pickPath').disabled = el('centre').disabled = el('locate').disabled = active
     el('record').textContent = active ? t.pauseRecord : n ? t.moreRecord : t.record
     el('mapHelp').textContent = active ? t.recording : t.hint
     map.update(points,active)
   }
   function changed() {
+    request++
     draft = {points:points.slice(),removed}
     commit({draft})
     say('')
@@ -58,6 +59,7 @@ export function planner(apply, draft, commit, discard) {
       say(t.endRecord)
       return
     }
+    request++
     const record = recorder()
     active = true
     say(t.finding)
@@ -95,7 +97,25 @@ export function planner(apply, draft, commit, discard) {
     if (draft) discard()
     dialog.close()
   }
-  dialog.onclose = stop
+  el('pickPath').onclick = () => el('gpx').click()
+  el('gpx').onchange = async event => {
+    const file = event.target.files[0]
+    if (!file || active) return
+    event.target.value = ''
+    const ticket = ++request
+    say(t.reading)
+    try {
+      const line = await readGPX(file)
+      if (request !== ticket || !dialog.open) return
+      removed = points
+      points = line
+      map.fit(line)
+      changed()
+    } catch (error) {
+      if (request === ticket) say(error.message)
+    }
+  }
+  dialog.onclose = () => {request++;stop()}
   el('apply').onclick = () => {
     try {
       validatePath(points)

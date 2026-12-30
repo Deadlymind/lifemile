@@ -5,6 +5,13 @@ import {once} from 'node:events'
 import {readFile} from 'node:fs/promises'
 import {chromium,firefox,webkit} from 'playwright'
 
+const manifest = JSON.parse(await readFile('app.webmanifest','utf8'))
+assert.deepEqual(manifest.icons.map(i=>i.sizes),['192x192','512x512'])
+for (const size of [180,192,512]) {
+  const icon = await readFile('icon-'+size+'.png')
+  assert.equal(icon.readUInt32BE(16),size)
+  assert.equal(icon.readUInt32BE(20),size)
+}
 const url = 'http://127.0.0.1:4405/'
 const fixture = JSON.parse(await readFile('test/map.json','utf8'))
 const server = spawn(process.execPath,['tools/serve.mjs'])
@@ -41,6 +48,12 @@ try {
       const content = s => page.locator(s).textContent()
       const boot = () => page.waitForFunction(() => document.querySelector('#cards li') && !document.body.inert)
       await boot()
+      assert.deepEqual(await page.evaluate(async()=>{
+        const picture=new Image()
+        picture.src=new URL(document.querySelector('[property="og:image"]').content).pathname
+        await picture.decode()
+        return [picture.naturalWidth,picture.naturalHeight,document.querySelector('link[rel=canonical]').href]
+      }),[1200,630,'https://lifemile.deadlymind.com/'])
       assert.equal(await content('#pace'),'50 m per year')
       assert.equal(await page.evaluate(() => window.mapCalls),0)
       for (const width of [1440,360,390]) {

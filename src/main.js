@@ -1,5 +1,5 @@
 import {LiveWalk, clamp} from './walk.js'
-import {stopGPS, startGPS, chime, enableSound} from './gps.js'
+import {stopGPS, startGPS, chime, enableSound, narrate, silence} from './gps.js'
 import {today, maxYears, maxFile, maxCards, example, readFile, photograph, timeline, store, restore, download, validateBook} from './book.js'
 import {sketchPath} from './map.js'
 import {planner} from './planner.js'
@@ -25,7 +25,7 @@ const element = (name, content='') => {
 }
 
 let storageFailure
-const initial = await restore().catch(error => { storageFailure = error; return {} })
+let initial = await restore().catch(error => { storageFailure = error; return {} })
 document.title = t.heading
 document.body.innerHTML = icons + page
 for (const button of document.querySelectorAll('.close')) button.onclick = () => button.closest('dialog').close()
@@ -88,14 +88,24 @@ function seek(f,selected) {
 
 function printList() {
   text('paperTitle',[el('scale').textContent,el('pace').textContent,el('at').textContent].join(' · '))
+  text('paperGift',book.greeting ?? '')
+  sketchPath(el('paperMap'),book.path,book.path[0],true)
   const tbody = document.querySelector('tbody')
   tbody.replaceChildren()
-  cards.forEach((card,i) => {
-    const tr = element('tr')
-    tr.append(element('td',t.metres(stops[i])),element('td',card.year),element('td',card.text))
-    tbody.append(tr)
-  })
+  for (let y=book.start; y<=today; y++) {
+    const d = (y-book.start)/(today-book.start)*route.length
+    const memories = cards.filter(c=>c.year===y)
+    if (!memories.length) memories.push({text:''})
+    for (const card of memories) {
+      const tr = element('tr')
+      const caption = element('td',card.text)
+      caption.dir = 'auto'
+      tr.append(element('td',t.metres(d)),element('td',y),caption)
+      tbody.append(tr)
+    }
+  }
 }
+window.addEventListener('beforeprint',printList)
 function drawRows() {
   const list = el('cards'), ticks = el('ticks')
   list.replaceChildren()
@@ -134,6 +144,8 @@ function render(index=0) {
   el('start').value = book.start
   el('date').min = today-maxYears
   el('date').max = today
+  el('greeting').value = letter ?? book.greeting ?? ''
+  el('forget').hidden = !book.greeting && !letter
   drawRows()
   printList()
   current = null
@@ -146,16 +158,17 @@ function saveProgress(value) {
   commit({progress})
 }
 function remember(extra={}) {
-  undo = {book,progress,current,fraction,draft:mapDialog.draft,...extra}
+  undo = {book,progress,current,fraction,letter,draft:mapDialog.draft,...extra}
   el('undoChange').hidden = false
 }
-function replace(next, card, discardDraft=false) {
+function replace(next, card, discardDraft=false, resetLetter=discardDraft) {
   if (new Blob([JSON.stringify(next)]).size > maxFile) return false
   remember()
   book = next
   progress = null
   if (discardDraft) mapDialog.draft = null
-  commit({current:book,progress,undo,editing:null,draft:mapDialog.draft})
+  if (resetLetter) letter = null
+  commit({current:book,progress,undo,letter,editing:null,draft:mapDialog.draft})
   notice()
   const selected = card ? timeline(book).cards.indexOf(card) : 0
   render(selected)
@@ -167,9 +180,10 @@ el('undoChange').onclick = () => {
   const previous = undo
   undo = null
   book = previous.book
+  letter = previous.letter
   progress = previous.progress
   mapDialog.draft = previous.draft
-  commit({current:book,progress,draft:previous.draft,undo,editing:previous.editing})
+  commit({current:book,letter,progress,draft:previous.draft,undo,editing:previous.editing})
   el('undoChange').hidden = true
   notice()
   render(previous.current)
@@ -186,17 +200,51 @@ el('next').onclick = () => navTo(Math.min(cards.length-1,current+1))
 el('print').onclick = () => window.print()
 el('save').onclick = () => { download(book); notice(t.saved) }
 el('open').onclick = () => el('file').click()
+let letter = initial.letter, gift, importing = 0
+el('greeting').oninput = event => {
+  letter = event.target.value
+  el('forget').hidden = !letter && !book.greeting
+  commit({letter})
+}
+el('letter').onsubmit = e => {
+  e.preventDefault()
+  const greeting = el('greeting').value.trim()
+  if (!greeting) return notice(t.missingGreeting)
+  if (!replace({...book,greeting},null,false,true)) return notice(t.full)
+  download(book)
+  notice(t.saved)
+}
+el('forget').onclick = () => {
+  const {greeting,...rest} = book
+  replace(rest,null,false,true)
+  el('greeting').focus()
+}
+function openBook(next) {
+  if (active || !confirm(t.replace)) return notice()
+  if (!replace(next,null,true)) return notice(t.full)
+  notice(t.loaded)
+}
+el('unwrap').onclick = () => {
+  el('gift').close()
+  openBook(gift)
+}
+el('gift').onclose = () => {gift = null; el('open').focus({preventScroll:true})}
 el('file').onchange = async e => {
   const file = e.target.files[0]
   if (!file) return
   e.target.value = ''
+  const token = ++importing
+  const original = book
   notice(t.reading)
   try {
     const next = await readFile(file)
-    if (active || !confirm(t.replace)) return notice()
-    if (!replace(next,null,true)) return notice(t.full)
-    notice(t.loaded)
-  } catch (error) { notice(error.message) }
+    if (token !== importing || active || original !== book || document.querySelector('dialog[open]')) return
+    if (!next.greeting) return openBook(next)
+    gift = next
+    text('greetingText',next.greeting)
+    notice()
+    el('gift').showModal()
+  } catch (error) { if (token === importing) notice(error.message) }
 }
 el('dates').onsubmit = e => {
   e.preventDefault()
@@ -337,13 +385,25 @@ el('memoryForm').onsubmit = e => {
   toTop()
 }
 
+for (const id of ['speak','buzz']) {
+  try { el(id).checked = localStorage.getItem('lifemile.'+id)==='yes' } catch {}
+  el(id).onchange = () => {
+    try { localStorage.setItem('lifemile.'+id,el(id).checked?'yes':'no') } catch {}
+    if (id==='speak') {
+      if (!el(id).checked) silence()
+      else try { speechSynthesis.getVoices() } catch {}
+      message('voiceError',el(id).checked && !window.speechSynthesis ? t.noVoice : '')
+    } else message('buzzError',el(id).checked && !navigator.vibrate ? t.noBuzz : '')
+  }
+}
 function walkingUI() {
   el('tracking').hidden = !progress && !active
   el('walk').innerHTML = icon(active ? 'pause' : 'walk') + (active ? t.pause : progress ? t.resume : t.walk)
   for (const node of [el('setup'),slider,el('open'),el('new'),el('undoChange')]) node.inert = active
   slider.disabled = active
 }
-function pause() {
+function pause(finished=false) {
+  if (!finished) silence()
   stopGPS()
   active = false
   live?.stop()
@@ -385,10 +445,15 @@ function startWalk() {
     seek(last ? 1 : position/route.length,index)
     el('postcard').hidden = false
     chime()
-    saveProgress({position,next:index+1})
+    if (el('buzz').checked) {
+      try { if (!navigator.vibrate(90)) message('buzzError',t.noBuzz) }
+      catch { message('buzzError',t.noBuzz) }
+    }
+    if (el('speak').checked) narrate(cards[index],document.documentElement.lang,()=>message('voiceError',t.noVoice))
+    if (!last) saveProgress({position,next:index+1})
     if (last) {
       saveProgress(null)
-      pause()
+      pause(true)
       notice(t.finish)
     }
   }
@@ -415,6 +480,7 @@ el('reset').onclick = () => {
   navTo(0)
 }
 document.addEventListener('visibilitychange',() => {
+  if (document.hidden) silence()
   if (!active) return
   live.suspend(document.hidden)
   if (!document.hidden) signal(t.back)
@@ -424,6 +490,7 @@ window.addEventListener('pagehide', () => { if (active) pause() })
 async function init() {
   document.body.inert = true
   const data = initial
+  initial = null
   if (storageFailure) storageError(storageFailure)
   try {
     book = data.current ? validateBook(data.current) : null
@@ -443,7 +510,7 @@ async function init() {
       progress = saved
     }
   } catch { message('notice',t.badProgress) }
-  mapDialog = planner(path => replace({...book,path,demo:false},null,true),data.draft,commit,()=>{
+  mapDialog = planner(path => replace({...book,path,demo:false},null,true,false),data.draft,commit,()=>{
     remember({reopen:true})
     mapDialog.draft = null
     commit({draft:null,undo})
