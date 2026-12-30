@@ -8,6 +8,11 @@ export const maxPoints = 10000
 export const maxYears = 200
 export const maxCards = 200
 
+// Version 1 launched in 2026 with a 200-year window. Its oldest valid
+// start stays fixed so a saved walk never ages out, even without a save date.
+const firstSavedYear = 1826
+export const firstNewYear = Math.max(firstSavedYear,today-maxYears)
+
 // A two-kilometre illustrative rectangle. The app never assumes a made-up
 // line is safe to walk. A real route must be drawn or recorded explicitly.
 export function example() {
@@ -40,7 +45,7 @@ export function validatePath(path) {
 
 export function validateBook(input,local=false) {
   if (input?.format !== 'lifemile/1' || !Number.isInteger(input.start) ||
-      input.start < today-maxYears || input.start >= today ||
+      input.start < firstSavedYear || input.start >= today ||
       !Array.isArray(input.cards) || input.cards.length > maxCards) throw Error(t.invalid)
   const {start,greeting} = input
   if (greeting != null && (typeof greeting !== 'string' || greeting.length > 600)) throw Error(t.invalid)

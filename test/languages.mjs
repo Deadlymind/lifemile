@@ -219,6 +219,8 @@ async function review(ctx,look,lang) {
   await p.waitForFunction(title=>document.title===title,w.notFound)
   assert.equal(await content('h1'),w.status)
   assert.equal(await content('a'),w.home)
+  assert((await loc('h1').boundingBox()).y>0)
+  assert((await loc('a').boundingBox()).height>=44)
   assert.equal(await loc('a').getAttribute('href'),canonical.pathname+canonical.search)
   assert.deepEqual(errors,[])
   console.log(look,lang,'three widths, previews, editor, planner, greeting, gift, result and 404',

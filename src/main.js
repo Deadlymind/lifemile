@@ -1,6 +1,6 @@
 import {LiveWalk, clamp} from './walk.js'
 import {stopGPS, startGPS, chime, enableSound, narrate, silence} from './gps.js'
-import {today, maxYears, maxFile, maxCards, example, readFile, photograph, timeline, store, restore, download, validateBook} from './book.js'
+import {today, firstNewYear, maxFile, maxCards, example, readFile, photograph, timeline, store, restore, download, validateBook} from './book.js'
 import {sketchPath} from './map.js'
 import {planner} from './planner.js'
 import {page, icon} from './page.js'
@@ -154,10 +154,11 @@ function render(index=0,refresh=false) {
   text('pace',t.perYear(route.length / (today-book.start)))
   message('at',book.demo ? '' : t.startAt(t.location(book.path[0])))
   message('warning',stops.some((d,i) => d-stops[i-1]<20) ? t.closeStops : '')
-  el('start').min = today-maxYears
+  // Existing walks retain their entire editable span as the finish advances.
+  el('start').min = Math.min(book.start,firstNewYear)
   el('start').max = today-1
   if (!refresh) el('start').value = book.start
-  el('date').min = today-maxYears
+  el('date').min = el('start').min
   el('date').max = today
   if (!refresh) el('greeting').value = letter ?? book.greeting ?? ''
   el('forget').hidden = !book.greeting && !letter

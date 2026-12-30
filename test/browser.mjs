@@ -1,5 +1,7 @@
 import {pseudo} from './words.mjs'
 import {checks} from './checks.mjs'
+import {calendar,checkYear} from './year.mjs'
+import {checkYearFit} from './year-fit.mjs'
 import assert from 'node:assert/strict'
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
@@ -146,6 +148,21 @@ try {
         escape:()=>fresh.keyboard.press('Escape')
       })
       assert.deepEqual(result,[])
+      const archive = await browser.newPage({viewport:{width:390,height:844}})
+      await archive.addInitScript(calendar)
+      await checkYear({
+        run:s=>archive.evaluate(s),open:query=>archive.goto(url+query),
+        until:condition=>archive.waitForFunction(condition)
+      })
+      await checkYearFit({
+        run:s=>archive.evaluate(s),
+        resize:(width,height)=>archive.setViewportSize({width,height}),
+        open:async query=>{
+          await archive.goto(url+query)
+          await archive.waitForFunction(()=>document.querySelector('#cards li') && !document.body.inert)
+        }
+      })
+      await archive.close()
       const still = await browser.newPage({javaScriptEnabled:false})
       await still.goto(url)
       assert.ok(await still.locator('main .scene img').isVisible())

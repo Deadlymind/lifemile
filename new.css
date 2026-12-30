@@ -60,9 +60,7 @@
   .map button{background:#fff;color:#14202a}
   .map button:hover:enabled{background:#eaf0ff}
   :root[data-theme=dark] #sketch{background:#eaf4ff;border-radius:10px}
-  .missing{padding-block:12vh;max-width:760px}
   .missing h1{font-size:80px;color:var(--active)}
-  .missing a{display:inline-block;padding:18px 0}
 }
 @media screen and (max-width:1000px){
   header,main,footer{width:calc(100% - 40px)}

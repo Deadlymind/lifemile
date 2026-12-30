@@ -233,7 +233,10 @@ export function view(root,cards,stops,position,selected,active,choose) {
   for (const i of order) {
     const a = x(stops[i]), b = y(stops[i]), exact = Math.abs(a-selectedX)<22
     const dx = 0
-    const dy = exact ? (mobile && b < .82*H ? -30 : scale*65+24) : mobile ? 35 : 52
+    // Keep the flag clear of the walker's head and inside short landscapes.
+    const above = scale*65+24
+    const below = b-above < 26 || (mobile && b < .82*H && H-b >= 54)
+    const dy = exact ? (below ? -30 : above) : mobile ? 35 : 52
     if (mobile && a < .6*W && b-dy < .56*H) continue
     if (taken.some(([left,top]) => Math.abs(left-a-dx)<(mobile ? 49:70) && Math.abs(top-b+dy)<48)) continue
     taken.push([a+dx,b-dy])

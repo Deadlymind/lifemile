@@ -32,7 +32,9 @@ A Loadout cookie remembers an explicit design choice across apps for a year. Ret
 
 **Undo last change** restores the previous walk, including its walking position and path draft, after a reload too. Removing a photo or clearing points has a separate undo inside its editor. A second tab cannot overwrite newer saves. If it gets a warning, finish any edits in that tab and export a file before reloading.
 
-One walk can hold 200 memories over 200 years, each with up to 160 characters and an optional JPG, PNG or WebP photo up to 20 MB and 64 megapixels. The browser scales photos to a maximum of 1,200 pixels along the longest edge and saves them as JPEG. The file limit is 32 MB. Routes can be 1 m to 80 km with up to 10,000 points, within 85 degrees north and south. The map editor is designed for local walks away from the date line.
+New walks can start up to 200 years ago. A saved walk keeps its original start year as the calendar advances, and you can still edit its earliest memories. When you reopen the walk, the finish moves to the current year and the distance per year adjusts.
+
+One walk can hold 200 memories, each with up to 160 characters and an optional JPG, PNG or WebP photo up to 20 MB and 64 megapixels. The browser scales photos to a maximum of 1,200 pixels along the longest edge and saves them as JPEG. The file limit is 32 MB. Routes can be 1 m to 80 km with up to 10,000 points, within 85 degrees north and south. The map editor is designed for local walks away from the date line.
 
 ## Privacy and credits
 

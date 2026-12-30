@@ -13,6 +13,8 @@ h2{font-size:29px}
 .skip{position:absolute;inset-inline-start:12px;top:-200px;padding:12px;background:var(--paper);z-index:10}
 .skip:focus{top:10px}
 a{color:inherit;text-underline-offset:3px}
+.missing{padding-block:12vh;max-width:760px}
+.missing a{display:inline-block;min-height:44px;padding-block:18px}
 button,input,textarea{font:inherit;color:inherit}
 button,summary,input[type=file]{cursor:pointer}
 button{font-weight:650;border:1px solid var(--line);border-radius:9px;min-height:44px;display:inline-flex;justify-content:center;align-items:center;gap:7px;background:transparent;padding:9px 15px;line-height:1.2}
@@ -96,8 +98,10 @@ textarea{resize:vertical}
 .bookTools{display:flex;align-items:center;gap:16px}
 #new{padding:3px 0;border:0;min-height:32px;text-decoration:underline;text-underline-offset:3px}
 #picture img{object-fit:contain;background:#271d30}
-#picture .stamp,.thumb .stamp{display:grid;place-items:center;color:#fff2c2;background:#3b2f51;font:italic clamp(40px,6vw,77px)/1 Georgia,serif}
-.thumb .stamp{font-size:15px}
+/* The year must fit the actual photo slot, including wider Bengali digits. */
+#picture:has(.stamp),.thumb:has(.stamp){container-type:inline-size}
+#picture .stamp,.thumb .stamp{display:grid;place-items:center;color:#fff2c2;background:#3b2f51;font:italic min(31cqi,clamp(40px,6vw,77px))/1 Georgia,serif}
+.thumb .stamp{font-size:min(31cqi,15px)}
 footer{border-top:1px solid var(--line);padding:26px 0 50px;display:grid;gap:13px;color:var(--muted)}
 footer p{max-width:74ch}
 .links{color:var(--ink)}
