@@ -1,3 +1,4 @@
+import {checks} from './checks.mjs'
 import assert from 'node:assert/strict'
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
@@ -119,6 +120,22 @@ try {
       assert.equal(await content('#caption'),'Today')
       assert.ok(await page.locator('#recent img').isVisible())
       assert.deepEqual(errors,[])
+      const second = await browser.newContext({viewport:{width:320,height:568}})
+      const fresh = await second.newPage()
+      const reload = async () => {
+        await fresh.goto(url)
+        await fresh.waitForFunction(() => document.querySelector('#cards li') && !document.body.inert)
+      }
+      await reload()
+      const result = await checks({
+        run:s=>fresh.evaluate(s),wait:ms=>fresh.waitForTimeout(ms),reload,
+        escape:()=>fresh.keyboard.press('Escape')
+      })
+      assert.deepEqual(result,[])
+      const still = await browser.newPage({javaScriptEnabled:false})
+      await still.goto(url)
+      assert.ok(await still.locator('main .scene img').isVisible())
+      assert.ok((await still.locator('main').innerText()).includes('walk'))
       console.log(engine.name(),'passed')
     } finally { await browser.close() }
   }

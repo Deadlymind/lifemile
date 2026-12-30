@@ -1,6 +1,6 @@
 import {LiveWalk, clamp} from './walk.js'
 import {stopGPS, startGPS, chime, enableSound} from './gps.js'
-import {today, maxYears, maxFile, maxCards, example, readFile, photograph, timeline, store, load, download, validateBook} from './book.js'
+import {today, maxYears, maxFile, maxCards, example, readFile, photograph, timeline, store, restore, download, validateBook} from './book.js'
 import {sketchPath} from './map.js'
 import {planner} from './planner.js'
 import {page, icon, t} from './en.js'
@@ -13,21 +13,28 @@ function notice(msg) {
   message('notice',msg)
   if (msg) el('notice').scrollIntoView({block:'nearest'})
 }
-const storageError = () => message('error',t.noStorage)
+function storageError(error) {
+  const msg = error?.message === t.conflict ? t.conflict : t.noStorage
+  message('error',msg)
+  document.querySelectorAll('.storage').forEach(node=>{node.textContent = msg})
+}
 const element = (name, content='') => {
   const node = document.createElement(name)
   node.textContent = content
   return node
 }
 
+let storageFailure
+const initial = await restore().catch(error => { storageFailure = error; return {} })
 document.title = t.heading
 document.body.innerHTML = icons + page
 for (const button of document.querySelectorAll('.close')) button.onclick = () => button.closest('dialog').close()
 const stage = el('stage')
 const slider = el('slider')
 const signal = msg => text('signal',msg)
-let book, cards, stops, route, active = false, progress, current, fraction, live
-let mapDialog
+let book, cards, stops, route, active = false, progress=null, current, fraction, live
+let mapDialog, undo, memoryUndo
+const commit = changes => store(changes).catch(storageError)
 const navTo = index => seek(stops[index] / route.length,index)
 const toTop = () => stage.scrollIntoView({block:'nearest'})
 
@@ -136,20 +143,41 @@ function render(index=0) {
 
 function saveProgress(value) {
   progress = value
-  try {
-    if (value) localStorage.setItem('walk',JSON.stringify(value))
-    else localStorage.removeItem('walk')
-  } catch { storageError() }
+  commit({progress})
 }
-function replace(next, card) {
+function remember(extra={}) {
+  undo = {book,progress,current,fraction,draft:mapDialog.draft,...extra}
+  el('undoChange').hidden = false
+}
+function replace(next, card, discardDraft=false) {
   if (new Blob([JSON.stringify(next)]).size > maxFile) return false
+  remember()
   book = next
-  store('current',book).catch(storageError)
-  saveProgress(null)
+  progress = null
+  if (discardDraft) mapDialog.draft = null
+  commit({current:book,progress,undo,editing:null,draft:mapDialog.draft})
   notice()
   const selected = card ? timeline(book).cards.indexOf(card) : 0
   render(selected)
   return true
+}
+
+el('undoChange').onclick = () => {
+  if (!undo || active) return
+  const previous = undo
+  undo = null
+  book = previous.book
+  progress = previous.progress
+  mapDialog.draft = previous.draft
+  commit({current:book,progress,draft:previous.draft,undo,editing:previous.editing})
+  el('undoChange').hidden = true
+  notice()
+  render(previous.current)
+  seek(previous.fraction,previous.current)
+  if (progress) signal(t.arrivals(progress.next))
+  if (previous.editing) openMemory(book.cards[previous.editing.index],previous.editing)
+  else if (previous.reopen) mapDialog.show(book)
+  else slider.focus()
 }
 
 slider.oninput = () => seek(+slider.value/10000)
@@ -166,8 +194,7 @@ el('file').onchange = async e => {
   try {
     const next = await readFile(file)
     if (active || !confirm(t.replace)) return notice()
-    if (!replace(next)) return notice(t.full)
-    mapDialog.clear()
+    if (!replace(next,null,true)) return notice(t.full)
     notice(t.loaded)
   } catch (error) { notice(error.message) }
 }
@@ -183,24 +210,31 @@ el('dates').onsubmit = e => {
 }
 el('new').onclick = () => {
   if (!confirm(t.newWalk)) return
-  mapDialog.clear()
-  replace({...example(),cards:[]})
+  replace({...example(),cards:[]},null,true)
   el('start').focus()
   el('start').select()
 }
 
-let editing, photo, sketch, version=0
+let editing, photo, sketch, version=0, dirty, editorOpener
 const editor = el('editor')
 function preview() {
   el('preview').replaceChildren()
   el('removePhoto').hidden = !photo && sketch == null
   if (!el('removePhoto').hidden) el('preview').append(imageFor({photo,sketch}))
 }
+function draftMemory() {
+  return {index:book.cards.indexOf(editing),year:el('date').value,
+    text:el('words').value,photo,sketch,memoryUndo}
+}
 function saveForm() {
-  store('editing',{index:book.cards.indexOf(editing),year:el('date').value,
-    text:el('words').value,photo,sketch}).catch(storageError)
+  dirty = true
+  commit({editing:draftMemory()})
 }
 function openMemory(card,restore) {
+  editorOpener = cards.indexOf(card)
+  dirty = Boolean(restore)
+  memoryUndo = restore?.memoryUndo
+  el('undoPhoto').hidden = !memoryUndo
   editing = card
   version++
   photo = card?.photo
@@ -226,7 +260,13 @@ function openMemory(card,restore) {
 el('add').onclick = () => openMemory()
 editor.onclose = () => {
   version++
-  store('editing',null).catch(storageError)
+  if (editor.open) return
+  if (dirty) {
+    remember({editing:draftMemory()})
+    commit({editing:null,undo})
+  }
+  const row = el('cards').children[editorOpener]
+  ;(row?.lastElementChild ?? el('add')).focus({preventScroll:true})
 }
 el('date').oninput = el('words').oninput = saveForm
 el('photo').onchange = async e => {
@@ -238,6 +278,7 @@ el('photo').onchange = async e => {
   try {
     const picture = await photograph(file)
     if (request !== version) return
+    savePhotoUndo()
     photo = picture
     sketch = undefined
     text('photoError','')
@@ -252,7 +293,23 @@ el('photo').onchange = async e => {
     }
   }
 }
+function savePhotoUndo() {
+  memoryUndo = {photo,sketch}
+  el('undoPhoto').hidden = false
+}
+el('undoPhoto').onclick = () => {
+  if (!memoryUndo) return
+  version++
+  ;({photo,sketch} = memoryUndo)
+  memoryUndo = null
+  el('undoPhoto').hidden = true
+  el('keep').disabled = false
+  text('photoError','')
+  preview()
+  saveForm()
+}
 el('removePhoto').onclick = () => {
+  savePhotoUndo()
   version++
   el('keep').disabled = false
   photo = sketch = undefined
@@ -262,6 +319,7 @@ el('removePhoto').onclick = () => {
 el('delete').onclick = () => {
   if (!confirm(t.remove)) return
   replace({...book,cards:book.cards.filter(c => c!==editing)})
+  dirty = false
   editor.close()
 }
 el('memoryForm').onsubmit = e => {
@@ -274,6 +332,7 @@ el('memoryForm').onsubmit = e => {
   if (next.length >= maxCards) return text('photoError',t.tooMany)
   next.push(card)
   if (!replace({...book,start:Math.min(book.start,year),cards:next},card)) return text('photoError',t.full)
+  dirty = false
   editor.close()
   toTop()
 }
@@ -281,7 +340,7 @@ el('memoryForm').onsubmit = e => {
 function walkingUI() {
   el('tracking').hidden = !progress && !active
   el('walk').innerHTML = icon(active ? 'pause' : 'walk') + (active ? t.pause : progress ? t.resume : t.walk)
-  for (const node of [el('setup'),slider,el('open'),el('new')]) node.inert = active
+  for (const node of [el('setup'),slider,el('open'),el('new'),el('undoChange')]) node.inert = active
   slider.disabled = active
 }
 function pause() {
@@ -300,6 +359,7 @@ function startWalk() {
   walkingUI()
   signal(t.finding)
   live = new LiveWalk(route,stops,progress ?? {},showArrival)
+  live.suspend(document.hidden)
   const walker = live.walker
   const recent = el('recent')
   recent.replaceChildren()
@@ -336,6 +396,7 @@ function startWalk() {
   startGPS(({point,time}) => {
     const away = live.fix(time,point)
     if (away != null) return signal(t.goTo(away))
+    if (document.hidden) return
     if (walker.offPath) return signal(t.offPath)
     signal(t.inRange+' · '+(walker.next<stops.length ? t.next(stops[walker.next]-walker.position) : t.arrivals(walker.next)))
     if (live.shown === walker.next) {
@@ -347,23 +408,46 @@ function startWalk() {
 el('walk').onclick = startWalk
 el('reset').onclick = () => {
   if (!confirm(t.resetWalk)) return
-  saveProgress(null)
+  remember()
+  progress = null
+  commit({progress,undo})
   pause()
   navTo(0)
 }
+document.addEventListener('visibilitychange',() => {
+  if (!active) return
+  live.suspend(document.hidden)
+  if (!document.hidden) signal(t.back)
+})
 window.addEventListener('pagehide', () => { if (active) pause() })
 
 async function init() {
   document.body.inert = true
-  let draft
+  const data = initial
+  if (storageFailure) storageError(storageFailure)
   try {
-    const data = await load('current')
-    book = data ? validateBook(data) : null
-    draft = await load('editing')
-    progress = JSON.parse(localStorage.getItem('walk'))
-  } catch { storageError() }
+    book = data.current ? validateBook(data.current) : null
+    if (data.undo) {
+      undo = {...data.undo,book:validateBook(data.undo.book)}
+      el('undoChange').hidden = false
+    }
+  } catch (error) { storageError(error) }
   book ??= example()
-  mapDialog = await planner(path => replace({...book,path,demo:false}),storageError)
+  const draft = data.editing
+  try {
+    const saved = data.progress === undefined ? JSON.parse(localStorage.getItem('walk')) : data.progress
+    if (saved != null) {
+      const {route,cards} = timeline(book)
+      if (!Number.isFinite(saved.position) || saved.position < 0 || saved.position > route.length ||
+          !Number.isInteger(saved.next) || saved.next < 0 || saved.next >= cards.length) throw Error()
+      progress = saved
+    }
+  } catch { message('notice',t.badProgress) }
+  mapDialog = planner(path => replace({...book,path,demo:false},null,true),data.draft,commit,()=>{
+    remember({reopen:true})
+    mapDialog.draft = null
+    commit({draft:null,undo})
+  })
   el('path').onclick = () => mapDialog.show(book)
   render(book.demo && book.cards.length ? 2 : 0)
   if (progress) {

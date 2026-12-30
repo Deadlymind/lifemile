@@ -32,6 +32,9 @@ export const t = {
   badPath:'Choose a path from 1 m to 80 km, with up to 10,000 points.',
   badYear:'Choose a start year before today and no later than your first memory.',
   required:'Enter a year and a few words for this memory.',
+  badProgress:'Your walking progress could not be read. Start again from the first point.',
+  back:'Location may have paused while the screen was off. Check your place.',
+  conflict:'Another tab saved changes. This tab is no longer saving. Save a file before reloading.',
   noStorage:'Browser storage unavailable. Save your file before leaving.',
   replace:'Replace this walk? Save a file first if you want to keep it.',
   remove:'Delete this memory and its photo?',
@@ -67,7 +70,7 @@ export const page = `
   <div id="online" role="status" hidden></div>
   <div class="intro">
     <h2>Walk through your years</h2>
-    <div class="bookTools"><span id="example">Program-made example</span><button id="new">New walk</button></div>
+    <div class="bookTools"><span id="example">Program-made example</span><button id="new">New walk</button><button id="undoChange" hidden>Undo last change</button></div>
   </div>
   <section id="stage" aria-label="Walk through your memories">
     <div class="scene">
@@ -140,18 +143,21 @@ export const page = `
 </footer>
 <dialog id="editor" aria-labelledby="editTitle">
   <div class="sectionHead"><h2 id="editTitle"></h2>${closeButton}</div>
+  <p class="storage" role="alert"></p>
   <form id="memoryForm">
     <label>Year<input type="number" id="date" required></label>
     <label>A few words<textarea id="words" required maxlength="160" rows="3"></textarea></label>
     <label>Photo (optional)<input type="file" id="photo" accept="image/jpeg,image/png,image/webp"></label>
     <div id="preview"></div>
     <button type="button" id="removePhoto">Remove photo</button>
+    <button type="button" id="undoPhoto" hidden>Undo photo change</button>
     <p id="photoError" role="alert"></p>
     <div class="actions"><button type="button" id="delete">Delete memory</button><button class="primary" id="keep">Save memory</button></div>
   </form>
 </dialog>
 <dialog id="planner" aria-labelledby="planTitle">
   <div class="sectionHead"><h2 id="planTitle">Choose your path</h2>${closeButton}</div>
+  <p class="storage" role="alert"></p>
   <p id="mapHelp"></p>
   <div class="actions">
     <button id="locate">${icon('location')}My location</button>
@@ -175,6 +181,7 @@ export const page = `
   <div class="actions">
     <output id="points"></output>
     <button id="undo">Undo</button>
+    <button id="restorePath" hidden>Restore points</button>
     <button id="clear">Clear</button>
   </div>
   <p id="pathError" role="status"></p>

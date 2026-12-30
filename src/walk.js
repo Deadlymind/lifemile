@@ -136,7 +136,7 @@ export class LiveWalk {
   }
 
   present() {
-    if (this.cancel || !this.queue.length || this.stopped) return
+    if (this.hidden || this.cancel || !this.queue.length || this.stopped) return
     this.cancel = this.clock.frame(() => {
       const index = this.queue.shift()
       this.shown = index + 1
@@ -149,10 +149,17 @@ export class LiveWalk {
     })
   }
 
+  suspend(hidden) {
+    this.hidden = hidden
+    if (hidden) {
+      this.cancel?.()
+      this.cancel = null
+    } else this.present()
+  }
+
   stop() {
     this.cancel?.()
     this.stopped = true
     this.queue.length = 0
   }
 }
-

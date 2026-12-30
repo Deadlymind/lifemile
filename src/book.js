@@ -115,23 +115,48 @@ function database() {
   })
 }
 
-export async function store(key, value) {
-  const conn = await database()
+// Read a consistent snapshot even if another tab is saving simultaneously.
+// Old records used the same keys for the book and drafts, plus a local
+// storage bookmark. Keep that fallback until the first progress write.
+let revision, failed
+export async function restore() {
+  const db = await database()
   return new Promise((resolve,reject) => {
-    const tx = conn.transaction('books','readwrite')
+    const tx = db.transaction('books','readonly')
     const books = tx.objectStore('books')
-    if (value == null) books.delete(key)
-    else books.put(value,key)
-    tx.oncomplete = resolve
+    const data = {}
+    for (const key of ['current','editing','draft','progress','undo','revision']) {
+      const query = books.get(key)
+      query.onsuccess = () => { data[key] = query.result }
+    }
+    tx.oncomplete = () => {
+      revision = data.revision ?? 0
+      resolve(data)
+    }
     tx.onabort = reject
   })
 }
 
-export async function load(key) {
-  const conn = await database()
+export async function store(changes) {
+  const db = await database()
+  if (failed) throw failed
   return new Promise((resolve,reject) => {
-    const query = conn.transaction('books','readonly').objectStore('books').get(key)
-    query.onsuccess = () => resolve(query.result)
-    query.onerror = reject
+    const tx = db.transaction('books','readwrite')
+    const books = tx.objectStore('books')
+    const check = books.get('revision')
+    check.onsuccess = () => {
+      if (failed || revision !== (check.result ?? 0)) {
+        failed ??= new Error(t.conflict)
+        tx.abort()
+        return
+      }
+      for (const [key,value] of Object.entries(changes)) {
+        if (value == null && key !== 'progress') books.delete(key)
+        else books.put(value,key)
+      }
+      books.put(++revision,'revision')
+    }
+    tx.oncomplete = () => resolve()
+    tx.onabort = () => { failed ??= new Error(t.noStorage); reject(failed) }
   })
 }

@@ -229,8 +229,9 @@ export function view(root,cards,stops,position,selected,active,choose) {
   for (const i of order) {
     const a = x(stops[i]), b = y(stops[i]), exact = Math.abs(a-selectedX)<22
     const dx = 0
-    const dy = exact ? (mobile && b < .85*H ? -30 : scale*65+19) : mobile ? 35 : 52
-    if (taken.some(([left,top]) => Math.abs(left-a-dx)<(mobile ? 40:66) && Math.abs(top-b+dy)<38)) continue
+    const dy = exact ? (mobile && b < .82*H ? -30 : scale*65+24) : mobile ? 35 : 52
+    if (mobile && a < .6*W && b-dy < .56*H) continue
+    if (taken.some(([left,top]) => Math.abs(left-a-dx)<(mobile ? 49:70) && Math.abs(top-b+dy)<48)) continue
     taken.push([a+dx,b-dy])
     svg += `<path d="M${a} ${b}v${-dy}" stroke="#271f35" stroke-width="2.5"/>
       <circle cx="${a}" cy="${b}" r="${mobile?5:7}" fill="#fff9dd" stroke="#271f35" stroke-width="3"/>`

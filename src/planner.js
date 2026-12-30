@@ -1,15 +1,14 @@
 import {distance, measure} from './walk.js'
 import {startGPS, stopGPS, recorder, locate} from './gps.js'
-import {maxPoints, maxDistance, validatePath, store, load} from './book.js'
+import {maxPoints, maxDistance, validatePath} from './book.js'
 import {routeEditor} from './map.js'
 import {t} from './en.js'
 
 const el = id => document.getElementById(id)
 const say = msg => { el('pathError').textContent = msg }
 
-export async function planner(apply, storageError) {
-  let points = [], draft, active = false
-  try { draft = await load('draft') } catch { storageError() }
+export function planner(apply, draft, commit, discard) {
+  let points = [], removed, active = false
   const dialog = el('planner')
   const map = routeEditor(el('map'), append, msg => {
     el('mapStatus').textContent = msg
@@ -24,6 +23,7 @@ export async function planner(apply, storageError) {
   function render() {
     const n = points.length
     el('points').textContent = t.drawn(n,measure(points).length)
+    el('restorePath').hidden = !removed || active
     el('clear').disabled = el('undo').disabled = !n || active
     el('apply').disabled = n < 2 || active
     el('centre').disabled = el('locate').disabled = active
@@ -31,12 +31,9 @@ export async function planner(apply, storageError) {
     el('mapHelp').textContent = active ? t.recording : t.hint
     map.update(points,active)
   }
-  function saveDraft(value) {
-    draft = value
-    store('draft',value).catch(storageError)
-  }
   function changed() {
-    saveDraft(points)
+    draft = {points:points.slice(),removed}
+    commit({draft})
     say('')
     render()
   }
@@ -46,6 +43,7 @@ export async function planner(apply, storageError) {
       if (active) stop()
       return say(t.badPath)
     }
+    removed = null
     points.push(point)
     changed()
   }
@@ -65,6 +63,7 @@ export async function planner(apply, storageError) {
     say(t.finding)
     render()
     startGPS(fix => {
+      if (document.hidden) return
       const point = record(fix,points)
       if (!point) return
       map.setCenter(point,16)
@@ -89,10 +88,11 @@ export async function planner(apply, storageError) {
     el('coords').open = false
     map.setCenter([+el('lng').value,+el('lat').value],16)
   }
-  el('undo').onclick = () => { points.pop(); changed() }
-  el('clear').onclick = () => { if (confirm(t.clearPath)) { points=[]; changed() } }
+  el('undo').onclick = () => { removed = points.slice(); points.pop(); changed() }
+  el('restorePath').onclick = () => { points = removed; removed = null; changed() }
+  el('clear').onclick = () => { if (confirm(t.clearPath)) { removed = points; points=[]; changed() } }
   el('discard').onclick = () => {
-    saveDraft(null)
+    if (draft) discard()
     dialog.close()
   }
   dialog.onclose = stop
@@ -100,15 +100,16 @@ export async function planner(apply, storageError) {
     try {
       validatePath(points)
       if (apply(points.slice())) {
-        saveDraft(null)
         dialog.close()
       } else say(t.full)
     } catch (e) { say(e.message) }
   }
   return {
-    clear:() => saveDraft(null),
+    get draft() { return draft },
+    set draft(value) { draft=value },
     show(book,help) {
-      points = draft ?? (book.demo ? [] : book.path.slice())
+      points = (draft?.points ?? draft ?? (book.demo ? [] : book.path)).slice()
+      removed = draft?.removed
       say(draft ? t.draft : '')
       dialog.showModal()
       el('coords').open = false

@@ -6,8 +6,28 @@
   <meta name="theme-color" content="#fbf9f4">
   <title>LifeMile</title>
   <link rel="icon" href="./icon.svg">
+  <link rel="preload" as="font" type="font/woff2" href="./fonts/atkinson.woff2" crossorigin>
   <link rel="stylesheet" href="./style.css">
   <script type="module" src="./src/main.js"></script>
 </head>
-<body></body>
+<body>
+  <header>
+    <div class="brand"><img src="./icon.svg" width="44" height="44" alt=""><h1>LifeMile</h1></div>
+    <nav><button disabled>Open</button><button disabled>Save file</button><button disabled>Print</button></nav>
+  </header>
+  <main>
+    <div class="intro">
+      <h2>Walk through your years</h2>
+      <div class="bookTools"><span id="example">Program-made example</span><button id="new" disabled>New walk</button></div>
+    </div>
+    <section id="stage">
+      <div class="scene"><picture>
+        <source media="(max-width:689px)" srcset="./start-small.webp">
+        <img src="./start.webp" alt="A trail through the mountains at sunset">
+      </picture></div>
+      <div class="controls"><p>Add memories to a walk, with the same distance for every year.</p><button id="walk" class="primary" disabled>Start walk</button></div>
+    </section>
+    <noscript>Turn on JavaScript to plan your walk.</noscript>
+  </main>
+</body>
 </html>
