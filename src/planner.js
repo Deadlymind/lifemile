@@ -125,6 +125,11 @@ export function planner(apply, draft, commit, discard) {
     } catch (e) { say(e.message) }
   }
   return {
+    refresh(example) {
+      if (!dialog.open) return
+      render()
+      if (example) el('mapHelp').textContent = t.exampleWalk
+    },
     get draft() { return draft },
     set draft(value) { draft=value },
     show(book,help) {

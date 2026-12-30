@@ -31,6 +31,13 @@ jobs:
             node --input-type=module --check < "$file" || { echo "Broken: $file"; exit 1; }
           done
 
+      - name: Verify language files, speech and counts
+        run: |
+          node --check language-start.js
+          node --check sw.js
+          node test/words.mjs
+          node test/locales.mjs
+
       - name: Prove arrivals over 300 noisy walks
         run: node test/proof.mjs
 
@@ -42,7 +49,8 @@ jobs:
       - name: Prepare static files for both designs
         run: |
           mkdir site
-          cp -r index.html 404.html style.css new.css icon.svg src sw.js app.webmanifest icon-*.png share.jpg start*.webp atlas*.webp _new fonts site/
+          cp -r index.html 404.html style.css new.css icon.svg src sw.js app.webmanifest icon-*.png share.jpg start*.webp atlas*.webp _new fonts language-start.js locale.css locales social site/
+          node tools/pages.mjs
       - name: Exercise both designs with Caddy
         run: |
           echo "127.0.0.1 lifemile.deadlymind.com another-app.deadlymind.com" | sudo tee -a /etc/hosts
@@ -54,3 +62,5 @@ jobs:
             sleep 1
           done
           node test/design.mjs
+      - name: Check 20 languages in both designs
+        run: node test/languages.mjs

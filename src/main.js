@@ -4,7 +4,7 @@ import {today, maxYears, maxFile, maxCards, example, readFile, photograph, timel
 import {sketchPath} from './map.js'
 import {planner} from './planner.js'
 import {page, icon} from './page.js'
-import {t,translateStatic} from './words.js'
+import {t,translateStatic,switchWords,locale} from './words.js'
 import {icons, art, view as classicView, landscape as sunset} from './art.js'
 import {modern,mountFrame} from './frame.mjs'
 
@@ -31,12 +31,16 @@ const element = (name, content='') => {
 
 let storageFailure, saving=0
 let initial = await restore().catch(error => { storageFailure = error; return {} })
-translateStatic()
 document.body.innerHTML = icons + page
+translateStatic()
 for (const button of document.querySelectorAll('.close')) button.onclick = () => button.closest('dialog').close()
 const stage = el('stage')
 const slider = el('slider')
-const signal = msg => text('signal',msg)
+let liveStatus
+const signal = msg => {
+  liveStatus = typeof msg==='function' ? msg : null
+  text('signal', liveStatus ? liveStatus() : msg)
+}
 let book, cards, stops, route, active = false, progress=null, current, fraction, live
 let mapDialog, undo, memoryUndo, homeYear
 const commit = changes => {
@@ -49,6 +53,7 @@ const toTop = () => stage.scrollIntoView({block:'nearest'})
 function imageFor(card) {
   if (card.photo) {
     const image = new Image()
+    image.dataset.alt = 'photo'
     image.alt = t.photo
     image.src = card.photo
     return image
@@ -67,7 +72,7 @@ function drawTrail() {
   view(el('trail'),cards,stops.map(n=>n/route.length),fraction,current,active,navTo)
 }
 
-function seek(f,selected) {
+function seek(f,selected,refresh=false) {
   fraction = clamp(f,0,1)
   const d = route.length*fraction
   const year = book.start + Math.floor(fraction*(today-book.start)+1e-7)
@@ -79,7 +84,7 @@ function seek(f,selected) {
   text('year',t.year(year))
   const index = selected ?? Math.max(0,stops.findLastIndex(n => n <= d + .0001))
   if (current !== index) {
-    if (!active) el('recent').replaceChildren()
+    if (!active && !refresh) el('recent').replaceChildren()
     if (current != null) el('cards').children[current]?.removeAttribute('aria-current')
     current = index
     const card = cards[current]
@@ -129,6 +134,7 @@ function drawRows() {
     thumb.className = 'thumb'
     thumb.append(imageFor(card))
     select.append(thumb,element('strong',t.year(card.year)),element('span',card.text),element('span',t.metres(stops[i])))
+    select.children[2].dir='auto'
     select.onclick = () => { navTo(i); toTop(); slider.focus({preventScroll:true}) }
     const edit = element('button')
     edit.innerHTML = icon('edit')
@@ -138,7 +144,7 @@ function drawRows() {
     list.append(row)
   })
 }
-function render(index=0) {
+function render(index=0,refresh=false) {
   ;({cards,stops,route} = timeline(book))
   el('example').hidden = !(book.demo || cards.some(c => c.sketch != null))
   text('begin',t.year(book.start))
@@ -150,16 +156,17 @@ function render(index=0) {
   message('warning',stops.some((d,i) => d-stops[i-1]<20) ? t.closeStops : '')
   el('start').min = today-maxYears
   el('start').max = today-1
-  el('start').value = book.start
+  if (!refresh) el('start').value = book.start
   el('date').min = today-maxYears
   el('date').max = today
-  el('greeting').value = letter ?? book.greeting ?? ''
+  if (!refresh) el('greeting').value = letter ?? book.greeting ?? ''
   el('forget').hidden = !book.greeting && !letter
   drawRows()
   printList()
   current = null
   walkingUI()
-  navTo(clamp(index,0,cards.length-1))
+  if (refresh) seek(fraction,index,true)
+  else navTo(clamp(index,0,cards.length-1))
 }
 
 function saveProgress(value) {
@@ -197,7 +204,7 @@ el('undoChange').onclick = () => {
   notice()
   render(previous.current)
   seek(previous.fraction,previous.current)
-  if (progress) signal(t.arrivals(progress.next))
+  if (progress) signal(()=>t.arrivals(progress.next))
   if (previous.editing) openMemory(book.cards[previous.editing.index],previous.editing)
   else if (previous.reopen) mapDialog.show(book)
   else slider.focus()
@@ -407,7 +414,8 @@ for (const id of ['speak','buzz']) {
 }
 function walkingUI() {
   el('tracking').hidden = !progress && !active
-  el('walk').innerHTML = icon(active ? 'pause' : 'walk') + (active ? t.pause : progress ? t.resume : t.walk)
+  el('walk').innerHTML = icon(active ? 'pause' : 'walk')
+  el('walk').append(active ? t.pause : progress ? t.resume : t.walk)
   for (const node of [el('setup'),slider,el('open'),el('new'),el('undoChange')]) node.inert = active
   slider.disabled = active
 }
@@ -446,6 +454,8 @@ function startWalk() {
       thumb.className = 'thumb'
       thumb.append(imageFor(card))
       row.append(thumb,element('strong',t.year(card.year)),element('span',card.text))
+      row.dataset.index = previous.index
+      row.lastElementChild.dir = 'auto'
       recent.append(row)
       recent.scrollTop = recent.scrollHeight
     } else recent.replaceChildren()
@@ -469,10 +479,10 @@ function startWalk() {
   notice()
   startGPS(({point,time}) => {
     const away = live.fix(time,point)
-    if (away != null) return signal(t.goTo(away))
+    if (away != null) return signal(()=>t.goTo(away))
     if (document.hidden) return
     if (walker.offPath) return signal(t.offPath)
-    signal(walker.next<stops.length ? t.next(stops[walker.next]-walker.position) : t.reached(walker.next))
+    signal(()=>walker.next<stops.length ? t.next(stops[walker.next]-walker.position) : t.reached(walker.next))
     if (live.shown === walker.next) {
       seek(walker.position/route.length, Math.max(0,live.shown-1))
       saveProgress({position:walker.position,next:live.shown})
@@ -496,15 +506,56 @@ document.addEventListener('visibilitychange',() => {
 })
 window.addEventListener('pagehide', () => { if (active) pause() })
 
+function frameLabels() {
+  for (const select of document.querySelectorAll('[data-language],[data-dialog-language]')) {
+    select.title = select.ariaLabel = t.language
+    select.value = locale
+  }
+  const button = document.querySelector('[data-switch]')
+  button.title = button.ariaLabel = modern ? t.classicDesign : t.newDesign
+  const theme = document.querySelector('[data-theme-toggle]')
+  if (theme) theme.title = theme.ariaLabel = document.documentElement.dataset.theme==='dark' ? t.dayMode : t.nightMode
+}
+
+// Keep the live GPS matcher, unsaved files and open dialogs in this document.
+async function changeLanguage(code) {
+  const old = new Map(Object.entries(t).filter(([,v])=>typeof v==='string').map(([key,v])=>[v,key]))
+  if (!await switchWords(code)) return
+  silence()
+  frameLabels()
+  for (const node of document.querySelectorAll('#notice,#error,#online,#pathError,#photoError,#voiceError,#buzzError,#signal,.storage')) {
+    const key = old.get(node.textContent)
+    if (key) node.textContent = t[key]
+    else if (node.id==='signal' && liveStatus && (progress||active)) signal(liveStatus)
+  }
+  for (const walk of [book,undo?.book]) {
+    if (walk) for (const card of walk.cards) if (card.sample) card.text = t.examples[card.sketch]
+  }
+  render(current,true)
+  for (const row of el('recent').children) {
+    const card = cards[row.dataset.index]
+    if (!card) continue
+    row.querySelector('strong').textContent = t.year(card.year)
+    row.firstElementChild.replaceChildren(imageFor(card))
+    row.lastElementChild.textContent = card.text
+  }
+  if (editor.open) {
+    text('editTitle',book.cards.includes(editing) ? t.edit : t.add)
+    if (!dirty && editing?.sample) el('words').value = editing.text
+  }
+  mapDialog.refresh(old.get(el('mapHelp').textContent)==='exampleWalk')
+  if (locale!==code) message('online',t.noOffline)
+}
+
 async function init() {
   document.body.inert = true
   const data = initial
   initial = null
   if (storageFailure) storageError(storageFailure)
   try {
-    book = data.current ? validateBook(data.current) : null
+    book = data.current ? validateBook(data.current,true) : null
     if (data.undo) {
-      undo = {...data.undo,book:validateBook(data.undo.book)}
+      undo = {...data.undo,book:validateBook(data.undo.book,true)}
       el('undoChange').hidden = false
     }
   } catch (error) { storageError(error) }
@@ -528,7 +579,7 @@ async function init() {
   render(book.demo && book.cards.length ? 2 : 0)
   if (progress) {
     seek(progress.position/route.length,clamp(progress.next-1,0,cards.length-1))
-    signal(t.arrivals(progress.next))
+    signal(()=>t.arrivals(progress.next))
   }
   // A design change keeps the selected memory within the same tab.
   const rememberView = () => {
@@ -546,12 +597,16 @@ async function init() {
   const draw = () => { landscape(el('landscape')); drawTrail() }
   new ResizeObserver(draw).observe(el('landscape'))
   window.addEventListener('loadout-theme',draw)
-  for (const node of document.querySelectorAll('[data-language],[data-switch]')) {
-    node.addEventListener(node.matches('select')?'change':'click',rememberView)
-  }
+  document.querySelector('[data-switch]').addEventListener('click',rememberView)
   document.body.inert = false
   if (draft) openMemory(book.cards[draft.index],draft)
-  mountFrame(t,{languages:{en:t.english},pending:()=>active || Boolean(saving) || Boolean(storageFailure)})
+  mountFrame(t,{onLanguage:changeLanguage,pending:()=>active || Boolean(saving) || Boolean(storageFailure) || Boolean(document.querySelector('dialog[open]'))})
+  const menu = document.querySelector('[data-language]')
+  for (const select of document.querySelectorAll('[data-dialog-language]')) {
+    select.replaceChildren(...Array.from(menu.options,option => option.cloneNode(true)))
+    select.onchange = () => changeLanguage(select.value)
+  }
+  frameLabels()
   try {
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.getRegistration().then(reg=>{

@@ -27,7 +27,7 @@ export async function pseudo({run,go,wait,modern=false}) {
     const extra = await run(`(${function () {
       const labels=[]
       for (const el of document.querySelectorAll('body *,title,meta[data-content]')) {
-        if (el.matches('script,style')) continue
+        if (el.matches('script,style,option[lang]')) continue
         for (const node of el.childNodes) if (node.nodeType===3) labels.push(node.textContent.trim())
         for (const attr of ['aria-label','aria-valuetext','title','placeholder','alt','content']) {
           if (el.hasAttribute(attr)) labels.push(el.getAttribute(attr))

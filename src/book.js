@@ -16,7 +16,7 @@ export function example() {
   const height = 400 / 111195, width = 600 / (111195 * Math.cos((b + height/2) * Math.PI/180))
   const path = [[a,b],[a+width,b],[a+width,b+height],[a,b+height],[a,b]]
   const years = [0, 6, 16, 26, 32, 40]
-  const cards = t.examples.map((text, i) => ({year:start+years[i], text, sketch:i}))
+  const cards = t.examples.map((text, i) => ({year:start+years[i], text, sketch:i, sample:true}))
   return {format:'lifemile/1', path, demo:true, start, cards}
 }
 
@@ -38,19 +38,22 @@ export function validatePath(path) {
   return path
 }
 
-export function validateBook(input) {
+export function validateBook(input,local=false) {
   if (input?.format !== 'lifemile/1' || !Number.isInteger(input.start) ||
       input.start < today-maxYears || input.start >= today ||
       !Array.isArray(input.cards) || input.cards.length > maxCards) throw Error(t.invalid)
   const {start,greeting} = input
   if (greeting != null && (typeof greeting !== 'string' || greeting.length > 600)) throw Error(t.invalid)
   const path = validatePath(input.path)
-  const cards = input.cards.map(({year, text, photo, sketch}) => {
+  const cards = input.cards.map(({year, text, photo, sketch, sample}) => {
     if (!Number.isInteger(year) || year < start || year > today ||
         typeof text !== 'string' || !text.trim() || text.length > 160 ||
         (sketch != null && (!Number.isInteger(sketch) || sketch < 0 || sketch >= t.examples.length)) ||
         (photo != null && (typeof photo !== 'string' || photo.length > 3000000 ||
           !/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+=*$/.test(photo)))) throw Error(t.invalid)
+    // Only locally generated, unedited examples follow the interface.
+    // A file's captions are the sender's, including any illustrated cards.
+    if (local && sample===true && sketch!=null) return {year,text:t.examples[sketch],sketch,sample:true}
     return {year, text, photo, sketch}
   })
   return {format:'lifemile/1', path, start, cards, demo:input.demo === true,...(greeting ? {greeting} : {})}
@@ -119,7 +122,7 @@ export async function readGPX(file) {
 }
 
 export function download(book) {
-  const blob = new Blob([JSON.stringify(book)], {type:'application/json'})
+  const blob = new Blob([JSON.stringify(book,(key,value)=>key==='sample'?undefined:value)], {type:'application/json'})
   const anchor = document.createElement('a')
   anchor.download = t.download(book.start,today)
   anchor.href = URL.createObjectURL(blob)

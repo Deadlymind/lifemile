@@ -1,0 +1,59 @@
+/* Set in the head before the first English node can paint. */
+html[data-arriving] body {visibility:hidden}
+html:lang(ar) :is(body,button,input,select,textarea,dialog,h1,h2,h3,p) {
+ font-family:'Noto Sans Arabic','Geeza Pro',Tahoma,Arial,sans-serif;
+ letter-spacing:normal;
+}
+html:lang(ur) :is(body,button,input,select,textarea,dialog,h1,h2,h3,p) {
+ font-family:'Noto Naskh Arabic','Noto Sans Arabic','Urdu Typesetting','Geeza Pro',Tahoma,Arial,sans-serif;
+ letter-spacing:normal;
+}
+html:lang(hi) :is(body,button,input,select,textarea,dialog,h1,h2,h3,p) {
+ font-family:'Nirmala UI','Kohinoor Devanagari','Noto Sans Devanagari',Mangal,sans-serif;
+ letter-spacing:normal;
+}
+html:lang(bn) :is(body,button,input,select,textarea,dialog,h1,h2,h3,p) {
+ font-family:'Nirmala UI','Kohinoor Bangla','Noto Sans Bengali',Vrinda,sans-serif;
+ letter-spacing:normal;
+}
+html:lang(ja) :is(body,button,input,select,textarea,dialog,h1,h2,h3,p) {
+ font-family:'Hiragino Sans','Yu Gothic UI',Meiryo,'Noto Sans JP',system-ui,sans-serif;
+ letter-spacing:normal;
+ line-break:strict;
+}
+html:lang(ko) :is(body,button,input,select,textarea,dialog,h1,h2,h3,p) {
+ font-family:'Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',system-ui,sans-serif;
+ word-break:keep-all;
+}
+html:lang(zh) :is(body,button,input,select,textarea,dialog,h1,h2,h3,p) {
+ font-family:'PingFang SC','Microsoft YaHei','Noto Sans SC',system-ui,sans-serif;
+}
+html[dir=rtl] :is(canvas, video, code, pre, input[type=number], input[type=range], input[type=time], input[type=date], [data-map], [data-numeric]) {
+ direction:ltr;
+ unicode-bidi:isolate;
+}
+html[dir=rtl] :is(button,summary) {letter-spacing:normal}
+[data-language] option {background:Canvas;color:CanvasText;font:normal 16px/1.45 system-ui,sans-serif}
+[data-dialog-language] option {background:Canvas;color:CanvasText;font:normal 16px/1.45 system-ui,sans-serif}
+.frame.dialogTools {padding:0;border:none;margin-inline-start:auto}
+.dialogTools label:focus-within,.pictureInput:focus-within {outline:3px solid var(--hot);outline-offset:2px}
+.pictureInput {display:flex;align-items:center;position:relative;min-height:48px;padding:10px 14px;border:1px dashed var(--muted);border-radius:7px;gap:10px}
+.pictureInput input {position:absolute;inset:0;opacity:0;height:100%}
+.pictureInput svg {width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2;flex:none}
+html[dir=rtl] #cards button:first-child {text-align:start}
+html[dir=rtl] .brand {direction:ltr}
+html:is(:lang(bn),:lang(hi),:lang(ar),:lang(ur)) :is(button,h2,.caption p,summary,#greetingText) {line-height:1.45;font-style:normal;letter-spacing:normal}
+html:is(:lang(ja),:lang(zh),:lang(ko)) :is(button,h2,.caption p,summary,#greetingText) {line-height:1.35;font-style:normal;letter-spacing:normal}
+html:not(:lang(en)) #postcard:not(.long) .caption p {overflow:visible;max-height:none}
+html:not(:lang(en)) #cards span:nth-child(3) {min-width:min(8em,100%)}
+html:not(:lang(en)) #cards span:last-child {white-space:nowrap}
+html:not(:lang(en)) .bookTools button {flex-shrink:0;max-width:100%}
+/* On small screens leave room below the photograph for a second caption line. */
+@media (max-width:820px) {
+ html:not([data-look=new],:lang(en)) #postcard:not(.long,[hidden]) {display:flex;flex-direction:column}
+ html:not([data-look=new],:lang(en)) #postcard:not(.long) #picture {min-height:32px}
+ html:not([data-look=new],:lang(en)) #postcard:not(.long) .caption {flex:none}
+}
+@media print {
+ html:not(:lang(en)) #paper {font-family:inherit;line-height:1.45}
+}
