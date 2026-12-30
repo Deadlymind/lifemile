@@ -59,8 +59,10 @@ function imageFor(card) {
     return image
   }
   if (card.sketch == null) {
-    const stamp = element('span',t.year(card.year))
+    const stamp = element('span')
     stamp.className = 'stamp'
+    stamp.dataset.year = t.year(card.year)
+    stamp.setAttribute('aria-hidden','true')
     return stamp
   }
   const image = element('div')
@@ -217,7 +219,7 @@ el('next').onclick = () => navTo(Math.min(cards.length-1,current+1))
 el('print').onclick = () => window.print()
 el('save').onclick = () => { download(book); notice(t.saved) }
 el('open').onclick = () => el('file').click()
-let letter = initial.letter, gift, importing = 0
+let letter, gift, importing = 0, readingFile = false
 el('greeting').oninput = event => {
   letter = event.target.value
   el('forget').hidden = !letter && !book.greeting
@@ -252,6 +254,7 @@ el('file').onchange = async e => {
   e.target.value = ''
   const token = ++importing
   const original = book
+  readingFile = true
   notice(t.reading)
   try {
     const next = await readFile(file)
@@ -262,6 +265,7 @@ el('file').onchange = async e => {
     notice()
     el('gift').showModal()
   } catch (error) { if (token === importing) notice(error.message) }
+  finally { if (token === importing) readingFile = false }
 }
 el('dates').onsubmit = e => {
   e.preventDefault()
@@ -548,11 +552,13 @@ async function changeLanguage(code) {
   if (locale!==code) message('online',t.noOffline)
 }
 
-async function init() {
-  document.body.inert = true
-  const data = initial
-  initial = null
-  if (storageFailure) storageError(storageFailure)
+function loadWalk(data) {
+  notice()
+  undo = null
+  progress = null
+  letter = data.letter
+  mapDialog.draft = data.draft
+  el('undoChange').hidden = true
   try {
     book = data.current ? validateBook(data.current,true) : null
     if (data.undo) {
@@ -561,7 +567,6 @@ async function init() {
     }
   } catch (error) { storageError(error) }
   book ??= example()
-  const draft = data.editing
   try {
     const saved = data.progress === undefined ? JSON.parse(localStorage.getItem('walk')) : data.progress
     if (saved != null) {
@@ -571,37 +576,61 @@ async function init() {
       progress = saved
     }
   } catch { message('notice',t.badProgress) }
-  mapDialog = planner(path => replace({...book,path,demo:false},null,true,false),data.draft,commit,()=>{
-    remember({reopen:true})
-    mapDialog.draft = null
-    commit({draft:null,undo})
-  })
-  el('path').onclick = () => mapDialog.show(book)
   render(book.demo && book.cards.length ? 2 : 0)
   if (progress) {
     seek(progress.position/route.length,clamp(progress.next-1,0,cards.length-1))
     signal(()=>t.arrivals(progress.next))
   }
-  // A design change keeps the selected memory within the same tab.
-  const rememberView = () => {
-    try { sessionStorage.setItem('lifemile.view',JSON.stringify({current,fraction,year:cards[current]?.year,size:cards.length})) } catch {}
-  }
-  const discardView = () => {
-    try { sessionStorage.removeItem('lifemile.view') } catch {}
-  }
+  restoreView()
+  if (data.editing) openMemory(book.cards[data.editing.index],data.editing)
+}
+
+// A design change keeps the selected memory within the same tab.
+function rememberView() {
+  try { sessionStorage.setItem('lifemile.view',JSON.stringify({current,fraction,year:cards[current]?.year,size:cards.length})) } catch {}
+}
+function restoreView() {
   try {
     const v = JSON.parse(sessionStorage.getItem('lifemile.view'))
-    discardView()
+    sessionStorage.removeItem('lifemile.view')
     if (!progress && v?.size===cards.length && cards[v.current]?.year===v.year && Number.isFinite(v.fraction)) seek(v.fraction,v.current)
   } catch {}
+}
+function pending() {
+  return active || saving>0 || readingFile || Boolean(storageFailure) ||
+    Boolean(document.querySelector('dialog[open]')) || el('start').valueAsNumber!==book.start
+}
+async function returned(event) {
+  if (!event.persisted || storageFailure) return
+  // A cached document has its own IndexedDB revision, even in the same tab.
+  // Keep open forms intact. A conflict still protects the newer saved copy.
+  const lock = !pending()
+  if (lock) document.body.inert = true
+  try {
+    const data = await restore(()=>!pending())
+    if (data) loadWalk(data)
+    else if (!pending()) restoreView()
+  } catch (error) { storageError(error) }
+  finally { if (lock) document.body.inert = false }
+}
+
+function init() {
+  if (storageFailure) storageError(storageFailure)
+  mapDialog = planner(path => replace({...book,path,demo:false},null,true,false),initial.draft,commit,()=>{
+    remember({reopen:true})
+    mapDialog.draft = null
+    commit({draft:null,undo})
+  })
+  el('path').onclick = () => mapDialog.show(book)
+  loadWalk(initial)
+  initial = null
   window.addEventListener('pagehide',rememberView)
+  window.addEventListener('pageshow',returned)
   const draw = () => { landscape(el('landscape')); drawTrail() }
   new ResizeObserver(draw).observe(el('landscape'))
   window.addEventListener('loadout-theme',draw)
   document.querySelector('[data-switch]').addEventListener('click',rememberView)
-  document.body.inert = false
-  if (draft) openMemory(book.cards[draft.index],draft)
-  mountFrame(t,{onLanguage:changeLanguage,pending:()=>active || Boolean(saving) || Boolean(storageFailure) || Boolean(document.querySelector('dialog[open]'))})
+  mountFrame(t,{onLanguage:changeLanguage,pending})
   const menu = document.querySelector('[data-language]')
   for (const select of document.querySelectorAll('[data-dialog-language]')) {
     select.replaceChildren(...Array.from(menu.options,option => option.cloneNode(true)))

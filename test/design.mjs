@@ -63,6 +63,16 @@ for(const engine of [chromium,firefox,webkit]){
         await ctx.setOffline(true);
         await page.reload();await ready('new');await check();
         await switchTo('classic');await switchTo('new');
+        await page.addInitScript(()=>{
+          const first=new URLSearchParams(location.search).get('first');
+          if(first)addEventListener('DOMContentLoaded',()=>location.replace('/?again='+first),{once:true});
+        });
+        for(const mode of ['classic','new']){
+          const choice=mode==='new'?'new-kept':'classic';
+          await page.goto(home+'?look='+choice+'&first='+mode,{waitUntil:'commit'});
+          await page.waitForURL(home+'?again='+mode);
+          await ready(mode);
+        }
         await ctx.setOffline(false);
         await switchTo('classic');
         assert(!(await ctx.cookies(other)).some(c=>c.name==='loadout-look'));

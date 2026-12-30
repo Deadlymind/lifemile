@@ -138,7 +138,7 @@ export function view(root,cards,stops,position,selected,active,choose) {
     button.classList.toggle('chosen',i===selected)
     button.setAttribute('aria-label',t.choice(cards[i].year))
     button.textContent=t.year(cards[i].year)
-    button.style.left=a+'px'
+    button.style.setProperty('--spot',a+'px')
     button.style.top=b+'px'
     button.disabled=active
     button.onclick=()=>choose(i)

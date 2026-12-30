@@ -149,7 +149,7 @@ function database() {
 // Old records used the same keys for the book and drafts, plus a local
 // storage bookmark. Keep that fallback until the first progress write.
 let revision, failed
-export async function restore() {
+export async function restore(canRefresh) {
   const db = await database()
   return new Promise((resolve,reject) => {
     const tx = db.transaction('books','readonly')
@@ -160,7 +160,12 @@ export async function restore() {
       query.onsuccess = () => { data[key] = query.result }
     }
     tx.oncomplete = () => {
-      revision = data.revision ?? 0
+      const saved = data.revision ?? 0
+      // Returning from history can revive an old document. Never advance
+      // its write revision if it still contains edits we can't replace.
+      if (canRefresh && revision===saved) return resolve(null)
+      if (canRefresh && !canRefresh()) return reject(new Error(t.conflict))
+      revision = saved
       resolve(data)
     }
     tx.onabort = reject

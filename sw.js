@@ -1,5 +1,5 @@
 const prefix='lifemile-'
-const cacheName=prefix+'v9'
+const cacheName=prefix+'v10'
 const files=[
   "/language-start.js",
   "/locale.css",
@@ -72,6 +72,11 @@ async function navigate(request,url,cache) {
     const found=['/','/index.html'].includes(url.pathname);
     const key=(found?'/':'/404.html')+(modern?'?look=new':'');
     const response=await cache.match(key,{ignoreVary:true});
+    if(found && response && ['classic','new','new-kept'].includes(requested)){
+      // A second offline navigation can run before the first page mounts
+      // and messages us. Save an explicit choice before serving its shell.
+      await cache.put(preference,new Response(modern?'new':'classic')).catch(()=>{});
+    }
     return found?response:new Response(response.body,{status:404,headers:response.headers});
   }
 }

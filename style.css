@@ -81,7 +81,7 @@ nav button{border:0}
 #cards strong{font-size:18px}
 #cards [aria-current] strong{color:#be3f19}
 #cards span:nth-child(3){flex:1;overflow-wrap:anywhere;font-weight:500}
-#cards span:last-child{white-space:nowrap;font-weight:450;color:var(--muted);font-size:15px}
+#cards button>span:last-child{white-space:nowrap;font-weight:450;color:var(--muted);font-size:15px}
 .thumb{display:block;width:51px;height:42px;border-radius:4px;overflow:hidden;flex:none}
 .stats{border-block:1px solid var(--line);padding:14px 0;gap:22px}
 #sketch{width:100px;height:auto}
@@ -89,6 +89,7 @@ nav button{border:0}
 #scale{font-size:22px;letter-spacing:-.03em}
 #pace,#at{color:var(--muted)}
 #dates,#centreForm{align-items:end;margin:18px 0}
+#centreForm button{min-width:44px}
 label{display:grid;gap:4px;font-weight:600;min-width:0}
 input:not([type="range"]),textarea{padding:10px;border:1px solid #b5aea9;border-radius:7px;min-height:44px;width:100%;min-width:0;font-weight:450;background:white}
 textarea{resize:vertical}
@@ -98,10 +99,11 @@ textarea{resize:vertical}
 .bookTools{display:flex;align-items:center;gap:16px}
 #new{padding:3px 0;border:0;min-height:32px;text-decoration:underline;text-underline-offset:3px}
 #picture img{object-fit:contain;background:#271d30}
-/* The year must fit the actual photo slot, including wider Bengali digits. */
+/* Decorative copy on the photo. The adjacent year stays real, scalable text. */
 #picture:has(.stamp),.thumb:has(.stamp){container-type:inline-size}
-#picture .stamp,.thumb .stamp{display:grid;place-items:center;color:#fff2c2;background:#3b2f51;font:italic min(31cqi,clamp(40px,6vw,77px))/1 Georgia,serif}
-.thumb .stamp{font-size:min(31cqi,15px)}
+#picture .stamp,.thumb .stamp{display:grid;place-items:center;color:#fff2c2;background:#3b2f51;font:italic 1em/1 Georgia,serif}
+.stamp::before{content:attr(data-year);font-size:min(31cqi,clamp(40px,6vw,77px));white-space:nowrap}
+.thumb .stamp::before{font-size:min(31cqi,15px)}
 footer{border-top:1px solid var(--line);padding:26px 0 50px;display:grid;gap:13px;color:var(--muted)}
 footer p{max-width:74ch}
 .links{color:var(--ink)}
@@ -182,7 +184,7 @@ dialog p:empty,dialog div:empty{display:none}
   #cards li{gap:4px}
   #cards button:first-child{gap:8px}
   .thumb{width:39px;height:39px}
-  #cards span:last-child{font-size:13px}
+  #cards button>span:last-child{font-size:13px}
   #cards strong{font-size:16px}
   #cards li>button:last-child{width:37px}
   dialog{padding:14px}
@@ -201,7 +203,12 @@ h1, h2, button, .stats>div, #memoryForm, .counter, .bookTools, .intro>* {min-wid
 summary {padding-block:11px}
 footer a,.credit a {display:inline-flex;align-items:center;max-width:100%}
 .arrows button, #cards li>button:last-child,.close {flex:none;width:44px;height:44px}
-.flags button {min-width:44px;min-height:44px;width:max-content;white-space:nowrap}
+.flags {container-type:inline-size}
+.flags button {
+  min-width:44px;min-height:44px;width:max-content;white-space:nowrap;left:var(--spot);
+  /* The label can grow with text zoom while its marker stays on the path. */
+  transform:translate(clamp(3px - var(--spot),-50%,100cqi - var(--spot) - 100% - 3px),-50%)
+}
 .counter {width:auto;min-width:2.5em}
 .slider {min-width:8em}
 #cards button:first-child {flex-wrap:wrap}
@@ -223,7 +230,7 @@ footer a,.credit a {display:inline-flex;align-items:center;max-width:100%}
   #postcard {max-height:49%;overflow:auto}
   .flags button {padding:3px}
   #cards span:nth-child(3){min-width:min(5em,100%)}
-  #cards span:last-child{white-space:normal}
+  #cards button>span:last-child{white-space:normal}
 }
 @media(max-width:689px) {
   .controls {column-gap:12px}
@@ -231,6 +238,10 @@ footer a,.credit a {display:inline-flex;align-items:center;max-width:100%}
   #walk {flex:1 1 51%}
   .counter {min-width:70px}
   .bookTools {gap:4px 12px}
+  html:not([data-look=new]) #postcard:has(.stamp) {display:flex;flex-direction:column}
+  html:not([data-look=new]) #postcard:has(.stamp) .caption {flex:none}
+  html:not([data-look=new]) #picture:has(.stamp) {container-type:size;min-height:22px}
+  html:not([data-look=new]) #picture .stamp::before {font-size:min(31cqi,76cqb,40px)}
   .caption p {max-height:3.7em;overflow:auto}
   .intro h2 {text-wrap:balance}
 }

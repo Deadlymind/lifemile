@@ -2,6 +2,8 @@ import {pseudo} from './words.mjs'
 import {checks} from './checks.mjs'
 import {calendar,checkYear} from './year.mjs'
 import {checkYearFit} from './year-fit.mjs'
+import {checkReturn} from './return.mjs'
+import {readability} from './readability.mjs'
 import assert from 'node:assert/strict'
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
@@ -163,6 +165,15 @@ try {
         }
       })
       await archive.close()
+      const historyPage=await browser.newPage()
+      const controls={
+        run:s=>historyPage.evaluate(s),open:query=>historyPage.goto(url+query),
+        until:condition=>historyPage.waitForFunction(condition),
+        resize:(width,height)=>historyPage.setViewportSize({width,height})
+      }
+      await checkReturn(controls)
+      await readability(controls)
+      await historyPage.close()
       const still = await browser.newPage({javaScriptEnabled:false})
       await still.goto(url)
       assert.ok(await still.locator('main .scene img').isVisible())

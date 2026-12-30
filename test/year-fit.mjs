@@ -21,7 +21,8 @@ export async function checkYearFit({run,open,resize,capture=async()=>{}}) {
       const trail=get('trail').getBoundingClientRect()
       const flag=document.querySelector('.flags .chosen').getBoundingClientRect()
       return {
-        year:stamp.textContent,
+        year:stamp.dataset.year,
+        matches:stamp.dataset.year===get('memoryYear').textContent,
         stampWidth:stamp.clientWidth,
         content:stamp.scrollWidth,
         top:flag.top-trail.top,bottom:trail.bottom-flag.bottom,
@@ -31,7 +32,7 @@ export async function checkYearFit({run,open,resize,capture=async()=>{}}) {
     results.push({look,width,height,lang,...stats})
     await capture([look,width,height,lang].join('-'))
   }
-  const clipped=results.filter(r=>r.stampWidth<r.content || Math.min(r.top,r.bottom,r.left,r.right)<0)
+  const clipped=results.filter(r=>!r.matches || r.stampWidth<r.content || Math.min(r.top,r.bottom,r.left,r.right)<0)
   assert.deepEqual(clipped,[],'clipped year stamp or trail flag: '+JSON.stringify(clipped))
   return results
 }

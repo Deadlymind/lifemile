@@ -248,7 +248,7 @@ export function view(root,cards,stops,position,selected,active,choose) {
     button.disabled = active
     button.dataset.trail = i
     button.setAttribute('aria-label',t.choice(cards[i].year))
-    button.style.left = a+dx+'px'
+    button.style.setProperty('--spot',a+dx+'px')
     button.style.top = b-dy+'px'
     button.onclick = () => choose(i)
     labels.push(button)

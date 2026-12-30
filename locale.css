@@ -46,7 +46,7 @@ html:is(:lang(bn),:lang(hi),:lang(ar),:lang(ur)) :is(button,h2,.caption p,summar
 html:is(:lang(ja),:lang(zh),:lang(ko)) :is(button,h2,.caption p,summary,#greetingText) {line-height:1.35;font-style:normal;letter-spacing:normal}
 html:not(:lang(en)) #postcard:not(.long) .caption p {overflow:visible;max-height:none}
 html:not(:lang(en)) #cards span:nth-child(3) {min-width:min(8em,100%)}
-html:not(:lang(en)) #cards span:last-child {white-space:nowrap}
+html:not(:lang(en)) #cards button>span:last-child {white-space:nowrap}
 html:not(:lang(en)) .bookTools button {flex-shrink:0;max-width:100%}
 /* On small screens leave room below the photograph for a second caption line. */
 @media (max-width:820px) {
