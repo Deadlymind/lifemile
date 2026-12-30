@@ -1,7 +1,6 @@
 {
   "name": "LifeMile",
   "short_name": "LifeMile",
-  "description": "Walk through your memories, with the same distance for every year.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

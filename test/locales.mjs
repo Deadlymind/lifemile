@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {English,languages,loadPack} from '../tools/packs.mjs'
 import {makeWords} from '../src/words.js'
 
-const same = new Set(['brand','status','notFound','github','loadout','openFreeMap','openMapTiles','english','download','contributors','centre','lat','lng','metres','km','location','current','narration','drawn_one','drawn_other'])
+const same = new Set(['brand','status','notFound','github','loadout','openFreeMap','openMapTiles','english','download','centre','lat','lng','metres','km','location','current','narration','drawn_one','drawn_other'])
 const slots = (pattern,values) => pattern.replace(/\{(\w+)\}/g,(_,name)=>values[name])
 const plain = value => value.replace(/[\u2066-\u2069]/g,'')
 let checks=0
@@ -10,6 +10,7 @@ for (const lang of languages) {
   const pack=await loadPack(lang)
   const t=makeWords(pack)
   const raw=pack.words
+  assert.match(raw.contributors,/^© .*OpenStreetMap/,lang+' map credit')
   if (lang!=='en') {
     for (const [key,value] of Object.entries(raw)) {
       if (!same.has(key)) assert.notEqual(value,English[key],lang+' '+key)

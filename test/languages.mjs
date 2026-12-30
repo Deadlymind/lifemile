@@ -115,6 +115,7 @@ async function review(ctx,look,lang) {
     await close('#editor')
     await click('#path')
     assert.equal(await content('#mapHelp'),w.hint)
+    assert.equal(await content('#planner .credit a[href="https://www.openstreetmap.org/copyright"]'),w.contributors)
     await picture('planner')
     await close('#planner')
     await upload('#file','gift.json','application/json',gift)
